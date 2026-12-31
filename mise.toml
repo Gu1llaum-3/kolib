@@ -1,0 +1,59 @@
+min_version = "2026.1.0"
+
+[tools]
+rust = { version = "1.97.1", components = "rustfmt,clippy", targets = "armv7-unknown-linux-musleabihf" }
+# Zig is only used as the linker for the Kobo.
+zig = "0.17.1"
+cmake = "4.5.2" # for crengine-ng, the reading engine
+"cargo:cargo-zigbuild" = "0.25.1"
+
+[env]
+TARGET = "armv7-unknown-linux-musleabihf"
+
+[tasks.engine]
+description = "Build the reading engine for this computer (slow the first time only)"
+run = "sh tools/build_engine.sh"
+
+[tasks.dev]
+description = "Run Kolib in a window, with the demo books"
+raw = true
+depends = ["engine"]
+run = "cargo run --"
+
+[tasks.verify]
+description = "Formatting, lint and tests. Run it before every commit"
+depends = ["engine"]
+run = ["cargo fmt --check", "cargo clippy --all-targets -- -D warnings", "cargo test"]
+
+[tasks.screenshots]
+description = "Draw every screen into screenshots/"
+depends = ["engine"]
+run = "cargo run -- screenshots screenshots"
+
+[tasks.build]
+description = "Build for the Kobo, into dist/kolib"
+run = [
+	"sh tools/build_engine.sh $TARGET",
+	# Keeps the folders of whoever builds it out of the program.
+	'RUSTFLAGS="--remap-path-prefix=$PWD=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo" cargo zigbuild --release --target $TARGET',
+	"rm -rf dist/kolib && mkdir -p dist/kolib && cp target/$TARGET/release/kolib kobo/* LICENSE dist/kolib/ && cp dist/kolib/install.sh dist/kolib/install.command",
+	"echo 'Ready: dist/kolib'",
+]
+
+[tasks.release]
+description = "Build the archive people download, into dist/"
+depends = ["build"]
+run = "sh tools/package.sh"
+
+[tasks.kobo]
+description = "Build and copy to the Kobo plugged in over USB (Mac or Linux)"
+depends = ["build"]
+run = "sh dist/kolib/install.sh"
+
+[tasks.log]
+description = "Show the log of the Kobo plugged in over USB"
+run = "tail -n 200 \"${KOBO:-/Volumes/KOBOeReader}/.adds/kolib/kolib.log\""
+
+[tasks.clean]
+description = "Delete everything built"
+run = "rm -rf target dist screenshots"

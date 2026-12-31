@@ -1,0 +1,951 @@
+import { T, Icon, Label, Heading, Button, IconButton } from "theme.slint";
+
+export struct SudokuCell { digit: int, notes: int, given: bool, chosen: bool, same-symbol: bool, doubled: bool }
+// `state`: 1 a cross, 2 a crown. `right` and `bottom`: the region stops there.
+export struct CrownsCell { state: int, dot: bool, in-conflict: bool, right: bool, bottom: bool }
+
+// `symbol`: 1 a moon, 2 a sun.
+export struct SunAndMoonCell { symbol: int, given: bool, in-conflict: bool }
+// Between `cell` and the one to its right, or the one below.
+export struct SunAndMoonSign { cell: int, below: bool, same: bool }
+// `state`: 0 hidden, 1 open, 2 a flag.
+export struct MineCell { state: int, number: int, in-conflict: bool }
+
+// `suit`: spade, heart, diamond, club.
+export struct TwelveHeadsCard { rank: string, suit: int, effect: string, chosen: bool, is-blocked: bool }
+
+export global Games {
+    in property <[SudokuCell]> cells;
+    // 9, or 6 for the small grid. The cells always fill the same width.
+    in property <int> side: 9;
+    out property <length> cell: 486px / root.side;
+    // How many of each digit are left to place.
+    in property <[int]> digits-left;
+    in property <bool> pencil;
+    in property <bool> finished;
+    in property <bool> full-one;
+    in property <bool> started;
+    in property <int> filled;
+    in property <[CrownsCell]> crowns-cells;
+    in property <bool> dots;
+    in property <bool> crowns-finished;
+    in property <bool> crowns-started;
+    in property <int> crowns-placed;
+    in property <[SunAndMoonCell]> sun-and-moon-cells;
+    in property <[SunAndMoonSign]> sun-and-moon-signs;
+    in property <int> sun-and-moon-filled;
+    in property <bool> sun-and-moon-finished;
+    in property <bool> sun-and-moon-started;
+    callback tap-sun-and-moon(int);
+    in property <[MineCell]> mines-cells;
+    in property <int> mines: 10;
+    in property <int> mines-to-find;
+    in property <int> mines-open;
+    in property <bool> mines-flag;
+    in property <bool> mines-lost;
+    in property <bool> mines-finished;
+    in property <bool> mines-started;
+    callback tap-mine(int);
+    callback choose-flag(bool);
+    in property <image> twelve-heads-portrait;
+    in property <image> twelve-heads-thumbnail;
+    in property <[image]> twelve-heads-three;
+    in property <[TwelveHeadsCard]> twelve-heads-cards;
+    in property <string> twelve-heads-name;
+    in property <string> twelve-heads-card-name;
+    in property <string> twelve-heads-message;
+    in property <int> twelve-heads-life;
+    in property <int> twelve-heads-full-life: 1;
+    in property <int> twelve-heads-attack;
+    in property <int> twelve-heads-full-attack: 1;
+    in property <int> twelve-heads-draw-pile;
+    in property <int> twelve-heads-discard;
+    in property <int> twelve-heads-hand-swaps;
+    in property <int> twelve-heads-fallen;
+    in property <bool> twelve-heads-hard;
+    in property <bool> twelve-heads-defence;
+    in property <bool> twelve-heads-possible;
+    in property <bool> twelve-heads-finished;
+    in property <bool> twelve-heads-won;
+    in property <bool> twelve-heads-started;
+    callback choose-card(int);
+    callback strike();
+    callback swap-hand();
+    callback choose(int);
+    callback place-at(int);
+    callback erase();
+    callback note-down();
+    callback tap-crowns(int);
+    callback pointer();
+    callback clear-all();
+    // For the game on screen.
+    callback undo();
+    // The wanted side in Sudoku, the mines in Minesweeper; in Twelve Heads, 1 for normal and 2 for hard.
+    callback new-game(int);
+}
+
+component CrownMark inherits Path {
+    viewbox-width: 45;
+    viewbox-height: 45;
+    commands: "M9 13L15 22L16.5 9L22.5 21L28.5 9L30 22L36 13L32 33H13ZM10.5 33H34.5V38H10.5ZM6.5 11A2.5 2.5 0 1 0 11.5 11A2.5 2.5 0 1 0 6.5 11ZM14 7.5A2.5 2.5 0 1 0 19 7.5A2.5 2.5 0 1 0 14 7.5ZM26 7.5A2.5 2.5 0 1 0 31 7.5A2.5 2.5 0 1 0 26 7.5ZM33.5 11A2.5 2.5 0 1 0 38.5 11A2.5 2.5 0 1 0 33.5 11Z";
+    fill-rule: nonzero;
+}
+
+// What can be started: `value` goes into `Jeux.nouvelle`.
+struct StartPoint { name: string, value: int }
+
+component Symbol inherits Rectangle {
+    in property <int> symbol;
+    in property <color> tint: T.black;
+    in property <length> side: 42px;
+    width: root.side;
+    height: root.side;
+    if root.symbol == 1: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 45;
+        viewbox-height: 45;
+        commands: "M27 5A18 18 0 1 0 40 29A15 15 0 0 1 27 5Z";
+        fill: root.tint;
+    }
+    if root.symbol == 2: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 45;
+        viewbox-height: 45;
+        commands: "M13.5 22.5A9 9 0 1 0 31.5 22.5A9 9 0 1 0 13.5 22.5ZM22.5 3V9M22.5 36V42M3 22.5H9M36 22.5H42M8.7 8.7L13 13M32 32L36.3 36.3M36.3 8.7L32 13M13 32L8.7 36.3";
+        stroke: root.tint;
+        stroke-width: root.side * 3 / 45;
+        stroke-line-cap: round;
+    }
+}
+
+component Sign inherits Rectangle {
+    in property <bool> same;
+    in property <length> side: 24px;
+    width: root.side;
+    height: root.side;
+    border-radius: root.side / 2;
+    border-width: 1.5px;
+    border-color: T.black;
+    background: T.white;
+    Icon { pen: 1.9; side: root.side * 0.75; glyph: root.same ? "M6 9.5H18M6 14.5H18" : "M7 7L17 17M17 7L7 17"; }
+}
+
+component Mine inherits Icon {
+    pen: 1.9;
+    glyph: "M5.5 12A6.5 6.5 0 1 0 18.5 12A6.5 6.5 0 1 0 5.5 12ZM12 2.5V21.5M2.5 12H21.5M5.3 5.3L18.7 18.7M18.7 5.3L5.3 18.7";
+    full: true;
+}
+
+component Flag inherits Icon {
+    pen: 1.9;
+    glyph: "M7 21V3L18.5 8L7 13";
+    full: true;
+}
+
+struct DrawingCell { hidden: bool, flag: bool, mine: bool, symbol: int, digit: string, is-black: bool, player: bool, bar: bool, cross: bool, crown: bool }
+
+// A bit of grid, for the list of games and for the rules.
+component Drawing inherits Rectangle {
+    in property <[DrawingCell]> cells;
+    in property <int> columns: 3;
+    in property <length> side: 38px;
+    width: root.columns * root.side + 4px;
+    height: Math.ceil(root.cells.length / root.columns) * root.side + 4px;
+    background: T.white;
+    for c[i] in root.cells: Rectangle {
+        x: 2px + Math.mod(i, root.columns) * root.side;
+        y: 2px + Math.floor(i / root.columns) * root.side;
+        width: root.side;
+        height: root.side;
+        property <color> ink: c.is-black ? T.white : T.black;
+        background: c.is-black ? T.black : c.hidden ? T.pale : T.white;
+        if Math.mod(i, root.columns) > 0: Rectangle { x: 0; width: 1px; background: T.medium; }
+        if i >= root.columns: Rectangle { y: 0; height: 1px; background: T.medium; }
+        if c.digit != "": Label { text: c.digit; font-size: root.side * 0.68; font-family: c.player ? "Literata" : T.text; font-weight: c.player ? 400 : 700; color: parent.ink; }
+        if c.bar: Rectangle { width: root.side * 0.6; height: 3px; background: parent.ink; }
+        if c.cross: Icon { pen: 1.9; side: root.side * 0.5; glyph: "M7 7L17 17M17 7L7 17"; }
+        if c.flag: Flag { side: root.side * 0.6; }
+        if c.mine: Mine { side: root.side * 0.65; tint: parent.ink; }
+        if c.symbol > 0: Symbol { side: root.side * 0.66; symbol: c.symbol; tint: parent.ink; }
+        if c.crown: CrownMark { width: root.side * 0.7; height: self.width; fill: parent.ink; }
+    }
+    Rectangle { border-width: 2px; border-color: T.black; border-radius: 6px; }
+}
+
+// Four well-placed crowns. The thick lines, one per region, are written by hand.
+component SmallCrowns inherits Rectangle {
+    in property <length> side: 26px;
+    width: 4 * root.side + 4px;
+    height: self.width;
+    Drawing {
+        columns: 4;
+        side: root.side;
+        cells: [{}, { crown: true }, {}, {}, {}, {}, {}, { crown: true }, { crown: true }, {}, {}, {}, {}, {}, { crown: true }, {}];
+    }
+    Path {
+        x: 2px;
+        y: 2px;
+        width: 4 * root.side;
+        height: 4 * root.side;
+        viewbox-width: 4;
+        viewbox-height: 4;
+        commands: "M2 0V1H3V2M0 1H1V2H2V3H1V4M2 2H3V3H4";
+        stroke: T.black;
+        stroke-width: 4px;
+    }
+    Rectangle { border-width: 3px; border-color: T.black; border-radius: 6px; }
+}
+
+component GameLine inherits Rectangle {
+    in property <string> name;
+    in property <string> state;
+    in property <string> detail;
+    callback tapped();
+    height: 104px;
+    background: z.pressed ? T.black : T.white;
+    property <color> ink: z.pressed ? T.white : T.black;
+    Rectangle { y: 0; height: 1px; background: T.medium; }
+    Rectangle { x: 0; width: 88px; @children }
+    Heading { x: 108px; y: 23px; height: 30px; text: root.name; font-size: 24px; color: root.ink; }
+    e := Label { x: 108px; y: 57px; height: 22px; text: root.state; font-weight: 700; color: root.ink; }
+    Label { x: e.x + e.width; y: 57px; height: 22px; text: root.detail; color: z.pressed ? T.white : T.dark; }
+    Icon { x: parent.width - 28px; glyph: "M9 5L16 12L9 19"; tint: root.ink; }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+export component GameList inherits Rectangle {
+    callback back();
+    callback sudoku();
+    callback crowns();
+    callback sun-and-moon();
+    callback minesweeper();
+    callback twelve-heads();
+    IconButton { x: -14px; y: 0; width: 46px; glyph: "M15 5L8 12L15 19"; tapped => { root.back(); } }
+    Heading { x: 38px; y: 0; height: 46px; text: @tr("Games"); }
+    GameLine {
+        y: 56px;
+        name: @tr("Sudoku");
+        state: Games.finished ? @tr("Puzzle solved") : Games.started ? @tr("Resume") : @tr("New puzzle");
+        detail: Games.started && !Games.finished ? @tr(", {} × {}, {}% filled", Games.side, Games.side, Games.filled) : "";
+        tapped => { root.sudoku(); }
+        Drawing { side: 28px; cells: [{ digit: "8" }, {}, { digit: "2" }, {}, { digit: "5", is-black: true }, {}, { digit: "1" }, {}, { digit: "9" }]; }
+    }
+    GameLine {
+        y: 160px;
+        name: @tr("Crowns");
+        state: Games.crowns-finished ? @tr("Puzzle solved") : Games.crowns-started ? @tr("Resume") : @tr("New puzzle");
+        detail: Games.crowns-started && !Games.crowns-finished ? (Games.crowns-placed > 1 ? @tr(", {} crowns of 8", Games.crowns-placed) : @tr(", {} crown of 8", Games.crowns-placed)) : "";
+        tapped => { root.crowns(); }
+        SmallCrowns { side: 21px; }
+    }
+    GameLine {
+        y: 264px;
+        name: @tr("Sun & Moon");
+        state: Games.sun-and-moon-finished ? @tr("Puzzle solved") : Games.sun-and-moon-started ? @tr("Resume") : @tr("New puzzle");
+        detail: Games.sun-and-moon-started && !Games.sun-and-moon-finished ? @tr(", {} squares of 36", Games.sun-and-moon-filled) : "";
+        tapped => { root.sun-and-moon(); }
+        Drawing { columns: 2; side: 42px; cells: [{ symbol: 1 }, { symbol: 2 }, { symbol: 2, hidden: true }, { symbol: 1 }]; }
+    }
+    GameLine {
+        y: 368px;
+        name: @tr("Minesweeper");
+        state: Games.mines-finished ? @tr("Puzzle solved") : Games.mines-open > 0 ? @tr("Resume") : @tr("New puzzle");
+        detail: Games.mines-open > 0 && !Games.mines-finished ? @tr(", {} squares opened", Games.mines-open) : "";
+        tapped => { root.minesweeper(); }
+        Drawing { side: 28px; cells: [{}, { digit: "1" }, { digit: "1" }, { digit: "1" }, { digit: "2" }, { hidden: true, flag: true }, { hidden: true }, { hidden: true }, { hidden: true }]; }
+    }
+    GameLine {
+        y: 472px;
+        name: @tr("Twelve Heads");
+        state: Games.twelve-heads-finished || !Games.twelve-heads-started ? @tr("New game") : @tr("Resume");
+        detail: Games.twelve-heads-started && !Games.twelve-heads-finished ? @tr(", head {} of 12", Games.twelve-heads-fallen + 1) : "";
+        tapped => { root.twelve-heads(); }
+        Rectangle {
+            width: 88px;
+            height: 88px;
+            clip: true;
+            Image { y: 0; width: 88px; height: 108px; source: Games.twelve-heads-thumbnail; }
+            Rectangle { border-width: 2px; border-color: T.black; border-radius: 6px; }
+        }
+    }
+    Rectangle { y: 576px; height: 1px; background: T.medium; }
+}
+
+// What the games have at the top. No "?" on the rules themselves.
+component GameHeader inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    in property <bool> has-help: true;
+    callback back();
+    callback help();
+    y: 0;
+    height: 54px;
+    IconButton { x: 10px; y: 4px; width: 46px; glyph: "M15 5L8 12L15 19"; tapped => { root.back(); } }
+    t := Heading { x: 60px; y: 4px; height: 46px; text: root.name; font-size: 22px; }
+    Label { x: t.x + t.width + 12px; y: 6px; height: 46px; text: root.detail; color: T.dark; }
+    if root.has-help: IconButton { x: parent.width - self.width - 14px; y: 4px; width: 46px; glyph: "M21.5 12A9.5 9.5 0 1 1 2.5 12A9.5 9.5 0 1 1 21.5 12M9.3 9.3A2.75 2.75 0 1 1 13.3 11.75C12.4 12.25 12 12.75 12 13.7M12 17V17.1"; tapped => { root.help(); } }
+}
+
+component Rule inherits Rectangle {
+    in property <int> rank;
+    in property <string> name;
+    in property <string> text;
+    in property <length> row-height: 122px;
+    y: 60px + self.rank * root.row-height;
+    height: root.row-height;
+    Rectangle {
+        x: T.margin;
+        width: parent.width - 2 * T.margin;
+        Rectangle { y: 0; height: 1px; background: T.medium; }
+        Rectangle { x: 0; width: 118px; @children }
+        VerticalLayout {
+            x: 138px;
+            width: parent.width - 138px;
+            alignment: center;
+            spacing: 2px;
+            Label { text: root.name; font-size: 18px; font-weight: 700; }
+            Label { text: root.text; color: T.dark; wrap: word-wrap; }
+        }
+    }
+}
+
+// A grid that is too hard is left from here: the game itself has no button for that.
+component RulesPage inherits Rectangle {
+    in property <string> name;
+    in property <[StartPoint]> start-points: [{ name: @tr("New puzzle"), value: 0 }];
+    property <length> fraction: (self.width - 2 * T.margin - root.start-points.length * 10px) / (root.start-points.length + 1);
+    callback play();
+    background: T.white;
+    GameHeader { name: root.name; detail: @tr("Rules"); has-help: false; back => { root.play(); } }
+    @children
+    for d[i] in root.start-points: Button { x: T.margin + i * (root.fraction + 10px); y: parent.height - 78px; width: root.fraction; height: 52px; text: d.name; tapped => { Games.new-game(d.value); } }
+    Button { x: parent.width - T.margin - self.width; y: parent.height - 78px; width: root.fraction; height: 52px; text: @tr("Play"); primary: true; tapped => { root.play(); } }
+}
+
+export component SudokuRules inherits RulesPage {
+    name: @tr("Sudoku");
+    start-points: [{ name: @tr("New 6 × 6"), value: 6 }, { name: @tr("New 9 × 9"), value: 9 }];
+    Rule {
+        rank: 0;
+        name: @tr("1 to {}, only once", Games.side);
+        text: Games.side == 6 ? @tr("In every row, every column and every block of six squares.") : @tr("In every row, every column and every block of nine squares.");
+        if Games.side == 6: Drawing { side: 36px; cells: [{ digit: "5" }, { digit: "3" }, { digit: "4" }, { digit: "1" }, { digit: "6" }, { digit: "2" }]; }
+        if Games.side != 6: Drawing { side: 32px; cells: [{ digit: "8" }, { digit: "3" }, { digit: "4" }, { digit: "1" }, { digit: "7" }, { digit: "2" }, { digit: "9" }, { digit: "6" }, { digit: "5" }]; }
+    }
+    Rule {
+        rank: 1;
+        name: @tr("A square, then a number");
+        text: @tr("The same number a second time clears it.");
+        Drawing { cells: [{ digit: "2" }, { digit: "5", is-black: true, player: true }, { digit: "6" }]; }
+    }
+    Rule {
+        rank: 2;
+        name: @tr("Notes when you’re not sure");
+        text: @tr("They clear themselves when the number goes in nearby.");
+        Rectangle {
+            width: 62px;
+            height: 62px;
+            border-width: 2px;
+            border-color: T.black;
+            border-radius: 6px;
+            for n in [1, 5, 6]: Label {
+                x: 7px + Math.mod(n - 1, 3) * 16px;
+                y: (Games.side == 6 ? 14px : 6px) + Math.floor((n - 1) / 3) * 17px;
+                width: 16px;
+                height: 17px;
+                horizontal-alignment: center;
+                text: n;
+                font-size: 14px;
+                font-weight: 600;
+            }
+        }
+    }
+    Rule {
+        rank: 3;
+        name: @tr("Crossed out: a duplicate");
+        text: @tr("Kolib won’t mention other mistakes until the end.");
+        Drawing { cells: [{ digit: "6" }, {}, { digit: "6", player: true, bar: true }]; }
+    }
+}
+
+export component CrownsRules inherits RulesPage {
+    name: @tr("Crowns");
+    Rule {
+        rank: 0;
+        name: @tr("A crown everywhere");
+        text: @tr("One per row, one per column, one per region. Thick lines separate the regions.");
+        SmallCrowns { }
+    }
+    Rule {
+        rank: 1;
+        name: @tr("Never side by side");
+        text: @tr("Two crowns never touch, not even diagonally.");
+        Drawing { side: 32px; cells: [{ cross: true }, { cross: true }, { cross: true }, { cross: true }, { crown: true }, { cross: true }, { cross: true }, { cross: true }, { cross: true }]; }
+    }
+    Rule {
+        rank: 2;
+        name: @tr("Tap to change");
+        text: @tr("A cross to rule a square out, then a crown, then nothing.");
+        Drawing { cells: [{}, { cross: true }, { crown: true }]; }
+    }
+    Rule {
+        rank: 3;
+        name: @tr("In black: they clash");
+        text: @tr("“Dots” shows the squares your crowns rule out.");
+        Drawing { cells: [{ crown: true, is-black: true }, {}, { crown: true, is-black: true }]; }
+    }
+}
+
+export component SunAndMoonRules inherits RulesPage {
+    name: @tr("Sun & Moon");
+    Rule {
+        rank: 0;
+        name: @tr("As many moons as suns");
+        text: @tr("Three of each in every row and every column.");
+        Drawing { columns: 6; side: 19px; cells: [{ symbol: 1 }, { symbol: 2 }, { symbol: 2 }, { symbol: 1 }, { symbol: 2 }, { symbol: 1 }]; }
+    }
+    Rule {
+        rank: 1;
+        name: @tr("Never three in a row");
+        text: @tr("Two alike side by side, yes. Three, no: they turn black.");
+        Drawing { cells: [{ symbol: 1, is-black: true }, { symbol: 1, is-black: true }, { symbol: 1, is-black: true }]; }
+    }
+    Rule {
+        rank: 2;
+        name: @tr("Signs between two squares");
+        text: @tr("= means the same, × means different.");
+        for same[i] in [true, false]: Rectangle {
+            y: 12px + i * 52px;
+            width: 88px;
+            height: 46px;
+            Drawing { columns: 2; side: 42px; cells: [{ symbol: 1 }, { symbol: same ? 1 : 2 }]; }
+            Sign { side: 16px; same: same; }
+        }
+    }
+    Rule {
+        rank: 3;
+        name: @tr("Tap to change");
+        text: @tr("Moon, sun, then nothing. Grey squares are given.");
+        Drawing { cells: [{ symbol: 1, hidden: true }, { symbol: 1 }, { symbol: 2 }]; }
+    }
+}
+
+export component MinesweeperRules inherits RulesPage {
+    name: @tr("Minesweeper");
+    start-points: [{ name: @tr("10 mines"), value: 10 }, { name: @tr("16 mines"), value: 16 }];
+    Rule {
+        rank: 0;
+        name: @tr("Open everything but the mines");
+        text: @tr("The first square is always safe, and you never have to guess.");
+        Drawing { cells: [{ hidden: true }, {}, { mine: true, is-black: true }]; }
+    }
+    Rule {
+        rank: 1;
+        name: @tr("A number counts mines");
+        text: @tr("Those in the eight squares around it. An empty square touches none.");
+        Drawing { side: 32px; cells: [{ mine: true }, {}, {}, {}, { digit: "2" }, {}, {}, {}, { mine: true }]; }
+    }
+    Rule {
+        rank: 2;
+        name: @tr("A flag on every mine");
+        text: @tr("Tap “Flag” below, then the square: it won’t open by mistake.");
+        Drawing { cells: [{ digit: "1" }, { hidden: true, flag: true }, { digit: "1" }]; }
+    }
+    Rule {
+        rank: 3;
+        name: @tr("Tap a number to finish");
+        text: @tr("Once it has all its flags, the rest around it opens. In black: one flag too many.");
+        Drawing { cells: [{ hidden: true, flag: true }, { digit: "1", is-black: true }, { hidden: true, flag: true }]; }
+    }
+}
+
+component Crown inherits Rectangle {
+    in property <bool> has-fallen;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 30;
+        viewbox-y: -5;
+        viewbox-width: 120;
+        viewbox-height: 86;
+        commands: root.has-fallen ? "M64.4 67.1L47 37.7L72.1 45L79.4 12.2L108.7 28.8L120 5.1L130.2 37.8Z" : "M54 54L50 20L70 37L90 10L110 37L130 20L126 54Z";
+        stroke: T.black;
+        stroke-width: root.width * 4 / 120;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-x: 30;
+        viewbox-y: -5;
+        viewbox-width: 120;
+        viewbox-height: 86;
+        commands: root.has-fallen ? "M61.8 66.1L131.2 35.2L136.1 46.1L66.7 77ZM41.5 36.7A5 5 0 1 0 51.5 36.7A5 5 0 1 0 41.5 36.7ZM74 11.3A5 5 0 1 0 84 11.3A5 5 0 1 0 74 11.3ZM114.6 4.2A5 5 0 1 0 124.6 4.2A5 5 0 1 0 114.6 4.2Z" : "M52 52L128 52L128 64L52 64ZM45 19A5 5 0 1 0 55 19A5 5 0 1 0 45 19ZM85 9A5 5 0 1 0 95 9A5 5 0 1 0 85 9ZM125 19A5 5 0 1 0 135 19A5 5 0 1 0 125 19Z";
+        fill: T.black;
+        fill-rule: nonzero;
+    }
+}
+
+// The end of a game takes the whole screen: the game disappears, so it is clear that it is over.
+component End inherits Rectangle {
+    in property <bool> has-fallen;
+    // Lost on a mine: the last move can be taken back, it is often a misplaced finger.
+    in property <bool> mine;
+    in property <string> title;
+    in property <string> detail;
+    in property <[StartPoint]> start-points: [{ name: @tr("New puzzle"), value: 0 }];
+    // In black, what has just been played.
+    in property <int> played;
+    property <int> before: root.mine ? 1 : 0;
+    property <length> fraction: (self.width - 2 * T.margin - (root.start-points.length + root.before - 1) * 10px) / (root.start-points.length + root.before);
+    if root.mine: Mine { y: 190px; side: 150px; }
+    if !root.mine: Crown { y: 190px; width: 210px; height: 150px; has-fallen: root.has-fallen; }
+    Heading { y: 370px; height: 42px; text: root.title; font-size: 32px; }
+    Label { y: 418px; height: 26px; text: root.detail; font-size: 18px; color: T.dark; }
+    if root.mine: Button { x: T.margin; y: parent.height - 78px; width: root.fraction; height: 52px; text: @tr("Undo"); primary: true; tapped => { Games.undo(); } }
+    for d[i] in root.start-points: Button { x: T.margin + (i + root.before) * (root.fraction + 10px); y: parent.height - 78px; width: root.fraction; height: 52px; text: d.name; primary: !root.mine && d.value == root.played; tapped => { Games.new-game(d.value); } }
+}
+
+component Tool inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <bool> active;
+    callback tapped();
+    property <color> ink: z.pressed != root.active ? T.white : T.black;
+    height: 50px;
+    border-width: T.stroke-line;
+    border-color: T.black;
+    border-radius: 6px;
+    background: z.pressed != root.active ? T.black : T.white;
+    Icon { x: (parent.width - self.width - l.width) / 2 - 4px; glyph: root.glyph; tint: root.ink; }
+    l := Label { x: (parent.width - self.width + 24px) / 2 + 4px; height: 100%; text: root.text; font-weight: 700; color: root.ink; }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+component GridCell inherits Rectangle {
+    in property <SudokuCell> c;
+    in property <int> rank;
+    // The cell turns black under the finger, even before being chosen: the response does not depend on greys, which are slower.
+    property <bool> inverted: z.pressed || root.c.chosen;
+    property <color> ink: root.inverted ? T.white : T.black;
+    background: root.inverted ? T.black : root.c.same-symbol ? T.pale : T.white;
+    if root.c.digit > 0: Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.c.digit;
+        color: root.ink;
+        font-size: Games.cell * 0.54;
+        font-family: root.c.given ? T.text : "Literata";
+        font-weight: root.c.given ? 700 : 400;
+    }
+    if root.c.doubled: Rectangle { width: Games.cell * 0.56; height: 3px; background: root.ink; }
+    if root.c.notes > 0: Rectangle {
+        // Arranged like the cells of a block: three per row.
+        for n in Games.side: Text {
+            x: 4px + Math.mod(n, 3) * self.width;
+            y: 3px + Math.floor(n / 3) * self.height;
+            width: (Games.cell - 9px) / 3;
+            height: (Games.cell - 6px) / (Games.side / 3);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: Math.mod(Math.floor(root.c.notes / Math.pow(2, n + 1)), 2) == 1 ? n + 1 : "";
+            color: root.ink;
+            font-size: Games.side == 6 ? 20px : 13px;
+            font-weight: 600;
+        }
+    }
+    z := TouchArea { clicked => { Games.choose(root.rank); } }
+}
+
+export component SudokuScreen inherits Rectangle {
+    callback back();
+    callback help();
+    background: T.white;
+    GameHeader { name: @tr("Sudoku"); detail: Games.full-one && !Games.finished ? @tr("Full, but not right") : ""; back => { root.back(); } help => { root.help(); } }
+    if !Games.finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 54px;
+        width: 490px;
+        height: 490px;
+        for c[i] in Games.cells: GridCell {
+            x: 2px + Math.mod(i, Games.side) * Games.cell;
+            y: 2px + Math.floor(i / Games.side) * Games.cell;
+            width: Games.cell;
+            height: Games.cell;
+            c: c;
+            rank: i;
+        }
+        for i in Games.side - 1: Rectangle { x: 1px + (i + 1) * Games.cell; width: Math.mod(i, 3) == 2 ? 2px : 1px; background: Math.mod(i, 3) == 2 ? T.black : T.medium; }
+        for i in Games.side - 1: Rectangle { y: 1px + (i + 1) * Games.cell; height: Math.mod(i + 1, Games.side / 3) == 0 ? 2px : 1px; background: Math.mod(i + 1, Games.side / 3) == 0 ? T.black : T.medium; }
+        Rectangle { border-width: 2px; border-color: T.black; border-radius: 6px; }
+    }
+    if !Games.finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 556px;
+        width: 490px;
+        height: 140px;
+        for r[i] in Games.digits-left: Rectangle {
+            x: 2px + i * Games.cell;
+            y: 0;
+            width: Games.cell;
+            height: 70px;
+            border-radius: 6px;
+            background: zc.pressed ? T.black : T.white;
+            property <color> ink: zc.pressed ? T.white : r > 0 ? T.black : T.light-grey;
+            Label { y: 6px; height: 36px; text: i + 1; font-size: 32px; font-weight: 700; color: parent.ink; }
+            if r > 0: Label { y: 44px; height: 20px; text: r; font-size: 15px; color: zc.pressed ? T.white : T.dark; }
+            zc := TouchArea { clicked => { Games.place-at(i + 1); } }
+        }
+        Tool { x: 0; y: 82px; width: 156px; text: @tr("Undo"); glyph: "M8 5L4 9L8 13M4 9H13A5.5 5.5 0 0 1 13 20H9"; tapped => { Games.undo(); } }
+        Tool { x: 167px; y: 82px; width: 156px; text: @tr("Erase"); glyph: "M8.5 19L4 14.5L13.5 5L20 11.5L12.5 19ZM9 9.5L15.5 16M8.5 19H20"; tapped => { Games.erase(); } }
+        Tool { x: 334px; y: 82px; width: 156px; text: @tr("Notes"); active: Games.pencil; glyph: "M5 19L6 15L16 5L19 8L9 18ZM14 7L17 10"; tapped => { Games.note-down(); } }
+    }
+    if Games.finished: End { title: @tr("Puzzle solved"); detail: @tr("Every number is in its place"); start-points: [{ name: @tr("New 6 × 6"), value: 6 }, { name: @tr("New 9 × 9"), value: 9 }]; played: Games.side; }
+}
+
+component GridCrownsCell inherits Rectangle {
+    in property <CrownsCell> c;
+    in property <int> rank;
+    property <bool> inverted: z.pressed || root.c.in-conflict;
+    background: root.inverted ? T.black : T.white;
+    if root.c.state == 2: CrownMark { width: 44px; height: 44px; fill: root.inverted ? T.white : T.black; }
+    if root.c.state == 1: Icon { pen: 1.9; side: 30px; glyph: "M7 7L17 17M17 7L7 17"; tint: root.inverted ? T.white : T.black; }
+    if root.c.dot: Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: root.inverted ? T.white : T.medium; }
+    Rectangle { x: parent.width - self.width; width: root.c.right ? 4px : 1px; background: root.c.right ? T.black : T.medium; }
+    Rectangle { y: parent.height - self.height; height: root.c.bottom ? 4px : 1px; background: root.c.bottom ? T.black : T.medium; }
+    z := TouchArea { clicked => { Games.tap-crowns(root.rank); } }
+}
+
+export component CrownsScreen inherits Rectangle {
+    callback back();
+    callback help();
+    background: T.white;
+    GameHeader { name: @tr("Crowns"); detail: Games.crowns-finished ? "" : @tr("{} of {}", Games.crowns-placed, 8); back => { root.back(); } help => { root.help(); } }
+    if !Games.crowns-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 54px + (parent.height - 130px - self.height) / 2;
+        width: 490px;
+        height: 490px;
+        for c[i] in Games.crowns-cells: GridCrownsCell {
+            x: 5px + Math.mod(i, 8) * 60px;
+            y: 5px + Math.floor(i / 8) * 60px;
+            width: 60px;
+            height: 60px;
+            c: c;
+            rank: i;
+        }
+        Rectangle { border-width: 5px; border-color: T.black; border-radius: 6px; }
+    }
+    if !Games.crowns-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 76px;
+        width: 490px;
+        height: 50px;
+        Tool { x: 0; width: 156px; text: @tr("Undo"); glyph: "M8 5L4 9L8 13M4 9H13A5.5 5.5 0 0 1 13 20H9"; tapped => { Games.undo(); } }
+        Tool { x: 167px; width: 156px; text: @tr("Clear all"); glyph: "M8.5 19L4 14.5L13.5 5L20 11.5L12.5 19ZM9 9.5L15.5 16M8.5 19H20"; tapped => { Games.clear-all(); } }
+        Tool { x: 334px; width: 156px; text: @tr("Dots"); active: Games.dots; glyph: "M5 6H6M11.5 6H12.5M18 6H19M5 12H6M11.5 12H12.5M18 12H19M5 18H6M11.5 18H12.5M18 18H19"; tapped => { Games.pointer(); } }
+    }
+    if Games.crowns-finished: End { title: @tr("Puzzle solved"); detail: @tr("Eight crowns, and none of them clash"); }
+}
+
+component GridSunAndMoonCell inherits Rectangle {
+    in property <SunAndMoonCell> c;
+    in property <int> rank;
+    // A given cell does not respond: it does not invert either.
+    property <bool> inverted: (z.pressed && !root.c.given) || root.c.in-conflict;
+    background: root.inverted ? T.black : root.c.given ? T.pale : T.white;
+    if root.c.symbol > 0: Symbol { side: 44px; symbol: root.c.symbol; tint: root.inverted ? T.white : T.black; }
+    if Math.mod(root.rank, 6) < 5: Rectangle { x: parent.width - 1px; width: 1px; background: T.medium; }
+    if root.rank < 30: Rectangle { y: parent.height - 1px; height: 1px; background: T.medium; }
+    z := TouchArea { clicked => { Games.tap-sun-and-moon(root.rank); } }
+}
+
+export component SunAndMoonScreen inherits Rectangle {
+    callback back();
+    callback help();
+    background: T.white;
+    GameHeader { name: @tr("Sun & Moon"); detail: Games.sun-and-moon-finished ? "" : @tr("{} of {}", Games.sun-and-moon-filled, 36); back => { root.back(); } help => { root.help(); } }
+    if !Games.sun-and-moon-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 54px + (parent.height - 130px - self.height) / 2;
+        width: 490px;
+        height: 490px;
+        for c[i] in Games.sun-and-moon-cells: GridSunAndMoonCell {
+            x: 2px + Math.mod(i, 6) * 81px;
+            y: 2px + Math.floor(i / 6) * 81px;
+            width: 81px;
+            height: 81px;
+            c: c;
+            rank: i;
+        }
+        for s in Games.sun-and-moon-signs: Sign {
+            x: 2px + (Math.mod(s.cell, 6) + (s.below ? 0.5 : 1)) * 81px - 12px;
+            y: 2px + (Math.floor(s.cell / 6) + (s.below ? 1 : 0.5)) * 81px - 12px;
+            same: s.same;
+        }
+        Rectangle { border-width: 2px; border-color: T.black; border-radius: 6px; }
+    }
+    if !Games.sun-and-moon-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 76px;
+        width: 490px;
+        height: 50px;
+        Tool { x: 0; width: 240px; text: @tr("Undo"); glyph: "M8 5L4 9L8 13M4 9H13A5.5 5.5 0 0 1 13 20H9"; tapped => { Games.undo(); } }
+        Tool { x: 250px; width: 240px; text: @tr("Clear all"); glyph: "M8.5 19L4 14.5L13.5 5L20 11.5L12.5 19ZM9 9.5L15.5 16M8.5 19H20"; tapped => { Games.clear-all(); } }
+    }
+    if Games.sun-and-moon-finished: End { title: @tr("Puzzle solved"); detail: @tr("As many moons as suns"); }
+}
+
+component GridMineCell inherits Rectangle {
+    in property <MineCell> c;
+    in property <int> rank;
+    property <bool> inverted: z.pressed || root.c.in-conflict;
+    property <color> ink: root.inverted ? T.white : T.black;
+    background: root.inverted ? T.black : root.c.state == 1 ? T.white : T.pale;
+    if root.c.number > 0: Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.c.number;
+        color: root.ink;
+        font-size: 28px;
+        font-family: T.text;
+        font-weight: 700;
+    }
+    if root.c.state == 2: Flag { side: 34px; tint: root.ink; }
+    if Math.mod(root.rank, 9) < 8: Rectangle { x: parent.width - 1px; width: 1px; background: T.medium; }
+    if root.rank < 72: Rectangle { y: parent.height - 1px; height: 1px; background: T.medium; }
+    z := TouchArea { clicked => { Games.tap-mine(root.rank); } }
+}
+
+export component MinesweeperScreen inherits Rectangle {
+    callback back();
+    callback help();
+    background: T.white;
+    GameHeader { name: @tr("Minesweeper"); detail: Games.mines-finished ? "" : Games.mines-to-find < 0 ? @tr("Too many flags") : Games.mines-to-find > 1 ? @tr("{} mines to find", Games.mines-to-find) : @tr("{} left to find", Games.mines-to-find); back => { root.back(); } help => { root.help(); } }
+    if !Games.mines-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 54px + (parent.height - 130px - self.height) / 2;
+        width: 490px;
+        height: 490px;
+        for c[i] in Games.mines-cells: GridMineCell {
+            x: 2px + Math.mod(i, 9) * 54px;
+            y: 2px + Math.floor(i / 9) * 54px;
+            width: 54px;
+            height: 54px;
+            c: c;
+            rank: i;
+        }
+        Rectangle { border-width: 2px; border-color: T.black; border-radius: 6px; }
+    }
+    if !Games.mines-finished: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 76px;
+        width: 490px;
+        height: 50px;
+        Tool { x: 0; width: 240px; text: @tr("Open"); active: !Games.mines-flag; glyph: "M4 4H20V20H4Z"; tapped => { Games.choose-flag(false); } }
+        Tool { x: 250px; width: 240px; text: @tr("Flag"); active: Games.mines-flag; glyph: "M7 21V3L18.5 8L7 13"; tapped => { Games.choose-flag(true); } }
+    }
+    if Games.mines-finished: End {
+        mine: Games.mines-lost;
+        title: Games.mines-lost ? @tr("That was a mine") : @tr("Puzzle solved");
+        detail: Games.mines-lost ? (Games.mines-open > 1 ? @tr("{} squares opened out of {}", Games.mines-open, 81 - Games.mines) : @tr("{} opened out of {}", Games.mines-open, 81 - Games.mines)) : @tr("Not a single mine went off");
+        start-points: [{ name: @tr("10 mines"), value: 10 }, { name: @tr("16 mines"), value: 16 }];
+        played: Games.mines;
+    }
+}
+
+component SuitIcon inherits Path {
+    in property <int> suit;
+    in property <length> side: 32px;
+    width: root.side;
+    height: root.side;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill-rule: nonzero;
+    // The two red suits stay hollow: without colour, that is what sets them apart from the two black ones.
+    fill: root.suit == 1 || root.suit == 2 ? transparent : T.black;
+    stroke: T.black;
+    stroke-width: root.suit == 1 || root.suit == 2 ? root.side * 0.08 : 0px;
+    commands: root.suit == 0 ? "M12 2.5C9 7 3 10 3 14.5A4.3 4.3 0 0 0 10.5 17.3L9 21.5H15L13.5 17.3A4.3 4.3 0 0 0 21 14.5C21 10 15 7 12 2.5Z"
+        : root.suit == 1 ? "M12 21C12 21 3 14.5 3 8.5A4.7 4.7 0 0 1 12 6.5A4.7 4.7 0 0 1 21 8.5C21 14.5 12 21 12 21Z"
+        : root.suit == 2 ? "M12 2.5L20 12L12 21.5L4 12Z"
+        : "M7.5 7A4.5 4.5 0 1 0 16.5 7A4.5 4.5 0 1 0 7.5 7ZM2.3 14A4.5 4.5 0 1 0 11.3 14A4.5 4.5 0 1 0 2.3 14ZM12.7 14A4.5 4.5 0 1 0 21.7 14A4.5 4.5 0 1 0 12.7 14ZM11 12L9 21.5H15L13 12Z";
+}
+
+component Gauge inherits Rectangle {
+    in property <string> name;
+    in property <int> value;
+    in property <int> full-one;
+    height: 40px;
+    Label { x: 0; y: 0; height: 20px; text: root.name; font-weight: 700; }
+    Label { x: parent.width - self.width; y: 0; height: 20px; text: @tr("{} of {}", root.value, root.full-one); font-weight: 700; }
+    Rectangle {
+        y: 25px;
+        height: 14px;
+        border-width: 2px;
+        border-color: T.black;
+        border-radius: 7px;
+        Rectangle { x: 0; width: parent.width * root.value / Math.max(1, root.full-one); background: T.black; border-radius: 7px; }
+    }
+}
+
+component HandCard inherits Rectangle {
+    in property <TwelveHeadsCard> c;
+    in property <int> rank;
+    width: 58px;
+    height: 156px;
+    Rectangle {
+        // Raised when chosen, and already under the finger.
+        y: root.c.chosen ? 2px : 24px;
+        height: 132px;
+        border-width: root.c.chosen || z.pressed ? 4px : 1.5px;
+        border-color: T.black;
+        border-radius: 7px;
+        background: T.white;
+        Label { y: 9px; height: 32px; text: root.c.rank; font-size: 27px; font-weight: 700; }
+        SuitIcon { y: 53px; suit: root.c.suit; }
+        Label { y: 102px; height: 20px; text: root.c.effect; font-size: 14px; font-weight: 600; color: root.c.is-blocked ? T.medium : T.black; }
+    }
+    z := TouchArea { clicked => { Games.choose-card(root.rank); } }
+}
+
+export component TwelveHeadsScreen inherits Rectangle {
+    callback back();
+    callback help();
+    property <length> half: (self.width - 2 * T.margin - 10px) / 2;
+    background: T.white;
+    GameHeader { name: @tr("Twelve Heads"); detail: Games.twelve-heads-finished ? "" : @tr("Head {} of 12", Games.twelve-heads-fallen + 1); back => { root.back(); } help => { root.help(); } }
+    if !Games.twelve-heads-finished: Rectangle {
+        Rectangle {
+            x: T.margin;
+            y: 58px;
+            width: 186px;
+            height: 228px;
+            Image { width: 100%; height: 100%; source: Games.twelve-heads-portrait; }
+            Rectangle { border-width: 2px; border-color: T.black; border-radius: 10px; }
+        }
+        Rectangle {
+            x: T.margin + 208px;
+            y: 58px;
+            width: parent.width - self.x - T.margin;
+            height: 228px;
+            Heading { x: 0; y: 0; height: 30px; text: Games.twelve-heads-name; font-size: 26px; }
+            Label { x: 0; y: 34px; height: 22px; text: Games.twelve-heads-card-name; color: T.dark; }
+            Gauge { y: 76px; name: @tr("Health"); value: Games.twelve-heads-life; full-one: Games.twelve-heads-full-life; }
+            Gauge { y: 132px; name: @tr("Attack"); value: Games.twelve-heads-attack; full-one: Games.twelve-heads-full-attack; }
+            Label { x: 0; y: 206px; height: 22px; text: @tr("Draw pile {}", Games.twelve-heads-draw-pile); color: T.dark; }
+            Label { x: parent.width - self.width; y: 206px; height: 22px; text: @tr("Discard {}", Games.twelve-heads-discard); color: T.dark; }
+        }
+        Rectangle {
+            x: T.margin;
+            y: 300px;
+            width: parent.width - 2 * T.margin;
+            height: 92px;
+            Rectangle { y: 0; height: 1px; background: T.medium; }
+            Rectangle { y: parent.height - 1px; height: 1px; background: T.medium; }
+            Label { x: 18px; width: parent.width - 36px; height: 100%; text: Games.twelve-heads-message; font-size: 19px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+        }
+        for c[i] in Games.twelve-heads-cards: HandCard {
+            x: (parent.width - Games.twelve-heads-cards.length * 62px + 4px) / 2 + i * 62px;
+            y: 408px;
+            c: c;
+            rank: i;
+        }
+        Button {
+            x: T.margin;
+            y: parent.height - 78px;
+            width: root.half;
+            height: 52px;
+            text: Games.twelve-heads-hand-swaps > 0 ? @tr("New hand, {} left", Games.twelve-heads-hand-swaps) : @tr("No new hand left");
+            active: Games.twelve-heads-hand-swaps > 0;
+            tapped => { Games.swap-hand(); }
+        }
+        Button {
+            x: parent.width - T.margin - self.width;
+            y: parent.height - 78px;
+            width: root.half;
+            height: 52px;
+            text: Games.twelve-heads-defence ? @tr("Take the hit") : @tr("button" => "Attack");
+            primary: true;
+            active: Games.twelve-heads-possible;
+            tapped => { Games.strike(); }
+        }
+    }
+    if Games.twelve-heads-finished: End {
+        has-fallen: Games.twelve-heads-won;
+        title: Games.twelve-heads-won ? @tr("The throne is empty") : @tr("The crown holds firm");
+        detail: !Games.twelve-heads-won ? (Games.twelve-heads-fallen > 1 ? @tr("{} heads of 12", Games.twelve-heads-fallen) : @tr("{} of 12 heads", Games.twelve-heads-fallen))
+            : !Games.twelve-heads-hard ? @tr("Won on normal")
+            : [@tr("Bronze victory, with two new hands"), @tr("Silver victory, with one new hand"), @tr("Gold victory, without a new hand")][Games.twelve-heads-hand-swaps];
+        start-points: [{ name: @tr("Normal game"), value: 1 }, { name: @tr("Hard game"), value: 2 }];
+        played: Games.twelve-heads-hard ? 2 : 1;
+    }
+}
+
+export component TwelveHeadsRules inherits RulesPage {
+    name: @tr("Twelve Heads");
+    start-points: [{ name: @tr("Normal game"), value: 1 }, { name: @tr("Hard game"), value: 2 }];
+    property <length> row-height: 81px;
+    Rule {
+        row-height: root.row-height;
+        rank: 0;
+        name: @tr("Twelve heads to topple");
+        text: @tr("Jacks, queens, then kings: 20, 30 and 40 health, 10, 15 and 20 attack.");
+        for t[i] in Games.twelve-heads-three: Rectangle {
+            x: i * 40px;
+            width: 38px;
+            height: 47px;
+            Image { width: 100%; height: 100%; source: t; }
+            Rectangle { border-width: 1px; border-color: T.black; }
+        }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 1;
+        name: @tr("Each suit has a power");
+        text: @tr("Spades weaken the attack, hearts recover discards, diamonds draw, clubs double.");
+        for i in 4: SuitIcon { x: i * 31px; side: 25px; suit: i; }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 2;
+        name: @tr("Their own suit does nothing");
+        text: @tr("The damage counts, but not the power.");
+        SuitIcon { x: 16px; side: 27px; suit: 3; }
+        Label { text: "="; font-size: 24px; font-weight: 700; }
+        Icon { x: 75px; side: 27px; glyph: "M7 7L17 17M17 7L7 17"; }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 3;
+        name: @tr("Playing several cards");
+        text: @tr("An ace with another card, or cards of the same number, 10 in total at most.");
+        Label { text: "A + 8"; font-size: 24px; font-weight: 700; }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 4;
+        name: @tr("Still standing, they strike");
+        text: @tr("Discard at least their attack. If you can’t, you lose.");
+        Icon { side: 42px; glyph: "M12 3L19 6V11.5C19 16 16 19.5 12 21C8 19.5 5 16 5 11.5V6Z"; }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 5;
+        name: @tr("Exact damage wins them over");
+        text: @tr("They go on top of your draw pile, worth 10, 15 or 20 in your hand.");
+        Crown { width: 56px; height: 40px; }
+    }
+    Rule {
+        row-height: root.row-height;
+        rank: 6;
+        name: @tr("Swap your whole hand");
+        text: @tr("Twice. On normal, once more after the jacks, then after the queens.");
+        for i in 3: Rectangle { x: 31px + i * 14px; width: 28px; height: 42px; border-width: 2px; border-color: T.black; border-radius: 4px; background: T.white; }
+    }
+}

@@ -1,0 +1,139 @@
+import "../fonts/Figtree.ttf";
+import "../fonts/BricolageGrotesque.ttf";
+import "../fonts/Literata.ttf";
+
+// Halo, ink: see the design. Six greys, no shadow, no animation.
+export global T {
+    out property <color> black: #000000;
+    out property <color> dark: #4d4d4d;
+    out property <color> medium: #808080;
+    out property <color> light-grey: #bfbfbf;
+    out property <color> pale: #d9d9d9;
+    out property <color> white: #ffffff;
+    out property <string> title: "Bricolage Grotesque";
+    out property <string> text: "Figtree";
+    out property <length> margin: 24px;
+    // Chosen in the settings: 0 thin, 1 medium, 2 thick. The game grids keep their lines, which help reading.
+    in property <int> outlines;
+    // For what is not a text: the keyboard layout.
+    in property <bool> english;
+    out property <length> stroke-line: root.outlines == 0 ? 1px : root.outlines == 1 ? 1.5px : 2px;
+    // Below or on what is chosen.
+    out property <length> accent: root.outlines == 0 ? 3px : 4px;
+    out property <float> pen: root.outlines == 0 ? 1.4 : root.outlines == 1 ? 1.65 : 1.9;
+    out property <int> bold: root.outlines == 0 ? 600 : 700;
+}
+
+export component Icon inherits Rectangle {
+    in property <string> glyph;
+    in property <color> tint: T.black;
+    in property <bool> full;
+    in property <length> side: 24px;
+    in property <float> pen: T.pen;
+    width: side;
+    height: side;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.glyph;
+        stroke: root.tint;
+        stroke-width: root.pen * root.side / 24;
+        stroke-line-cap: round;
+        fill: root.full ? root.tint : transparent;
+    }
+}
+
+export component Label inherits Text {
+    color: T.black;
+    font-family: T.text;
+    font-size: 16px;
+    vertical-alignment: center;
+}
+
+export component Heading inherits Text {
+    color: T.black;
+    font-family: T.title;
+    font-weight: 700;
+    font-size: 28px;
+    vertical-alignment: center;
+}
+
+// The button inverts under the finger: a black and white change, hence fast on screen.
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> active: true;
+    callback tapped();
+    property <bool> inverted: (zone.pressed && root.active) != root.primary;
+    property <color> ink: root.active ? T.black : T.medium;
+    height: 48px;
+    border-radius: 6px;
+    border-width: T.stroke-line;
+    border-color: root.ink;
+    background: inverted ? root.ink : T.white;
+    Label {
+        text: root.text;
+        font-weight: T.bold;
+        color: root.inverted ? T.white : root.ink;
+        horizontal-alignment: center;
+        width: 100%;
+        height: 100%;
+    }
+    zone := TouchArea { clicked => { if (root.active) { root.tapped(); } } }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> active: true;
+    callback tapped();
+    width: 64px;
+    height: 46px;
+    border-radius: 6px;
+    background: zone.pressed && root.active ? T.black : T.white;
+    Icon {
+        glyph: root.glyph;
+        tint: !root.active ? T.medium : zone.pressed ? T.white : T.black;
+    }
+    zone := TouchArea { clicked => { if (root.active) { root.tapped(); } } }
+}
+
+// Minus, a value, plus.
+export component Counter inherits Rectangle {
+    in property <string> value;
+    callback change(int);
+    width: 200px;
+    height: 50px;
+    border-width: T.stroke-line;
+    border-color: T.black;
+    border-radius: 6px;
+    IconButton { x: 2px; y: 2px; width: 60px; glyph: "M6 12H18"; tapped => { root.change(-1); } }
+    Label { text: root.value; font-weight: 700; }
+    IconButton { x: parent.width - self.width - 2px; y: 2px; width: 60px; glyph: "M6 12H18M12 6V18"; tapped => { root.change(1); } }
+}
+
+// A choice among a few values, only one in black.
+export component Choice inherits Rectangle {
+    in property <[string]> options;
+    in property <int> chosen;
+    callback choose(int);
+    height: 46px;
+    border-width: T.stroke-line;
+    border-color: T.black;
+    border-radius: 6px;
+    HorizontalLayout {
+        padding: T.stroke-line;
+        for v[i] in root.options: cell := Rectangle {
+            property <bool> inverted: i == root.chosen || z.pressed;
+            background: inverted ? T.black : T.white;
+            border-radius: 4px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Label { text: v; font-size: 15px; font-weight: 600; color: cell.inverted ? T.white : T.black; }
+            }
+            z := TouchArea { clicked => { root.choose(i); } }
+        }
+    }
+}

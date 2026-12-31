@@ -1,0 +1,1573 @@
+import { T, Icon, Label, Heading, Button, IconButton, Choice, Counter } from "theme.slint";
+import { Book, Bundle, Fact, Shelf, Cover, Gauge, Books, ArrangeTbr, AddToTbr, Actions, Details, Search, TextMatch, TextSearchScreen } from "books.slint";
+import { Games, SudokuCell, CrownsCell, SunAndMoonCell, SunAndMoonSign, MineCell, TwelveHeadsCard, GameList, SudokuScreen, CrownsScreen, SunAndMoonScreen, MinesweeperScreen, TwelveHeadsScreen, SudokuRules, CrownsRules, SunAndMoonRules, MinesweeperRules, TwelveHeadsRules } from "games.slint";
+export { Book, Bundle, Fact, Shelf, TextMatch, Games, SudokuCell, CrownsCell, SunAndMoonCell, SunAndMoonSign, MineCell, TwelveHeadsCard, T }
+
+export enum Screen { home, books, tbr-arrange, tbr-add, comic, search, statistics, settings, about, page-settings, gesture-settings, book, reading, sleep-mode, games, sudoku, sudoku-rules, crowns, crowns-rules, sun-and-moon, sun-and-moon-rules, minesweeper, minesweeper-rules, twelve-heads, twelve-heads-rules }
+
+// "passage": a page found by the search, looked at without leaving the one being read.
+export enum Panel { no-one, menu, text, font-face, light, toc, pin, search, text-match, enlarged }
+
+export struct Light { brightness: int, warmth: int }
+
+export enum SectionKind { in-progress, tbr, next }
+
+// A section of the home screen. "compte": the whole TBR pile, not only the covers shown.
+export struct Section { kind: SectionKind, books: [Book], count: int, note: string, summary: string }
+
+export enum Setting { size, line-spacing, margin, justified }
+
+export struct FontFace { id: int, name: image, note: string, chosen: bool }
+
+export struct TextSettings {
+    font-face: string,
+    size: string,
+    line-spacing: string,
+    margin: string,
+    justified: bool,
+}
+
+export enum ReadingSetting { top, bottom, bar, cleaning, outlines, zones, turn-page, pinch, swipe, sleep-mode, language }
+
+// The integers are indices in the lists on screen.
+export struct Preferences {
+    top: int,
+    bottom: int,
+    bar: bool,
+    cleaning: int,
+    outlines: int,
+    zones: int,
+    turn-page: int,
+    pinch: bool,
+    swipe: bool,
+    sleep-mode: int,
+    language: int,
+}
+
+export struct PageLines {
+    top: string,
+    top-pages: string,
+    bottom: string,
+    bottom-pages: string,
+}
+
+export struct Chapter {
+    id: int,
+    number-label: string,
+    title: string,
+    depth: int,
+    page: int,
+    current: bool,
+}
+
+export struct Pin { id: int, name: string, page: int, thumbnail: image }
+
+export struct Bookmark { id: int, text: string, chapter: string, page: int }
+
+// The black shrinks with the charge.
+component Battery inherits Rectangle {
+    in property <int> charge;
+    in property <bool> charging;
+    property <length> pile: root.charging ? 17px : 0px;
+    width: root.pile + 37px + digit.preferred-width;
+    height: 24px;
+    // Next to the battery: on top of it, it would be lost in the black.
+    if root.charging: Icon { x: -3px; y: 3px; side: 18px; full: true; glyph: "M13 2L5 14H11L10 22L19 10H13Z"; }
+    Rectangle { x: root.pile + 1px; y: 5px; width: 23px; height: 14px; border-width: T.stroke-line; border-color: T.black; border-radius: 4px; }
+    Rectangle { x: root.pile + 25px; y: 9px; width: 3px; height: 6px; border-radius: 1px; background: T.black; }
+    Rectangle { x: root.pile + 4px; y: 8px; width: max(1px, 17px * min(100, root.charge) / 100); height: 8px; background: T.black; }
+    digit := Label { x: root.pile + 37px; height: 100%; text: T.english ? root.charge + "%" : root.charge + " %"; font-weight: 600; }
+}
+
+component State inherits Rectangle {
+    in property <string> time;
+    in property <int> battery;
+    in property <bool> charging;
+    callback light();
+    height: 48px;
+    // Attached to the battery, whose width changes with the number.
+    IconButton { x: b.x - 58px; y: 2px; width: 46px; height: 44px; glyph: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"; tapped => { root.light(); } }
+    Label { x: T.margin; height: 100%; text: root.time; font-weight: 600; }
+    b := Battery { x: parent.width - self.width - T.margin; visible: root.battery >= 0; charge: root.battery; charging: root.charging; }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <string> glyph;
+    in property <bool> chosen;
+    callback tapped();
+    background: zone.pressed && !root.chosen ? T.black : T.white;
+    property <color> ink: zone.pressed && !root.chosen ? T.white : T.black;
+    if root.chosen: Rectangle { y: 0; height: T.outlines == 2 ? 5px : T.accent; background: T.black; }
+    Icon { y: 11px; glyph: root.glyph; tint: root.ink; }
+    Label { y: 37px; text: root.text; font-size: 15px; font-weight: root.chosen ? 700 : 600; color: root.ink; }
+    zone := TouchArea { clicked => { root.tapped(); } }
+}
+
+component Header inherits Rectangle {
+    in property <string> title;
+    in property <string> next;
+    callback tapped();
+    height: 44px;
+    background: z.pressed && root.next != "" ? T.black : T.white;
+    property <color> ink: z.pressed && root.next != "" ? T.white : T.black;
+    Rectangle { y: 0; height: 1px; background: T.medium; }
+    Heading { x: 0; y: 0; height: 100%; text: root.title; font-size: 19px; color: root.ink; }
+    Label { x: parent.width - self.width; height: 100%; text: root.next; font-weight: 600; color: z.pressed && root.next != "" ? T.white : T.dark; }
+    z := TouchArea { enabled: root.next != ""; clicked => { root.tapped(); } }
+}
+
+// A book with something to recognise it by next to its cover. All of it can be tapped.
+component BookCard inherits Rectangle {
+    in property <Book> book;
+    in property <string> note;
+    in property <string> summary;
+    in property <bool> wide;
+    callback tapped();
+    property <length> cover: root.height / 1.5;
+    property <bool> forward: root.book.fraction > 0 && root.book.fraction < 1;
+    Cover { x: 0; width: root.cover; height: 100%; book: root.book; }
+    Rectangle {
+        x: root.cover + (root.wide ? 20px : 12px);
+        width: parent.width - self.x;
+        t := Label { x: 0; y: 0; width: 100%; height: min(self.preferred-height, root.wide ? 26px : 64px); text: root.book.title; font-size: root.wide ? 20px : 16px; font-weight: 700; wrap: word-wrap; overflow: elide; vertical-alignment: top; }
+        a := Label { x: 0; y: t.height + 3px; width: 100%; height: min(self.preferred-height, root.wide ? 21px : 40px); text: root.book.author; font-size: root.wide ? 16px : 15px; color: T.dark; wrap: word-wrap; overflow: elide; vertical-alignment: top; }
+        if root.summary != "": Label { x: 0; y: a.y + a.height + 8px; width: 100%; height: min(self.preferred-height, 64px); text: root.summary; wrap: word-wrap; overflow: elide; vertical-alignment: top; }
+        Label { x: 0; y: parent.height - self.height - (root.forward ? 13px : 0px); width: 100%; height: min(self.preferred-height, 42px); text: root.note; font-weight: root.forward ? 700 : 400; wrap: word-wrap; overflow: elide; }
+        if root.forward: Gauge { x: 0; y: parent.height - 8px; height: 8px; fraction: root.book.fraction; }
+    }
+    Rectangle { x: 0; width: root.cover; border-width: z.pressed ? 5px : 0px; border-color: T.black; }
+    z := TouchArea {
+        clicked => { root.tapped(); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Shelf.press-book(root.book.id); } }
+    }
+}
+
+// A section of the home screen, over one half or the full width.
+component SectionView inherits Rectangle {
+    in property <Section> section;
+    in property <bool> wide;
+    callback resume-reading(int);
+    callback whole-tbr();
+    property <int> number: root.section.books.length;
+    property <length> view-height: root.height - 44px;
+    property <length> view-width: root.view-height / 1.5;
+    property <bool> cards: root.number == 1 || (root.wide && root.number == 2);
+    property <length> spine: (root.width - root.view-width - 12px) / 2;
+    Header {
+        y: 0;
+        title: root.section.kind == SectionKind.in-progress ? @tr("status" => "Reading") : root.section.kind == SectionKind.tbr ? @tr("TBR") : @tr("Up next");
+        next: root.section.kind != SectionKind.tbr ? "" : root.section.count == 1 ? @tr("1 book") : @tr("{} books", root.section.count);
+        tapped => { root.whole-tbr(); }
+    }
+    if root.cards: Rectangle {
+        y: 44px;
+        height: root.view-height;
+        for l[i] in root.section.books: BookCard {
+            x: i * (parent.width + 24px) / 2;
+            width: root.number == 1 ? parent.width : (parent.width - 24px) / 2;
+            height: 100%;
+            book: l;
+            note: root.section.note != "" ? root.section.note : l.state;
+            summary: root.section.summary;
+            wide: root.wide && root.number == 1;
+            tapped => { root.resume-reading(l.id); }
+        }
+    }
+    if !root.cards && (root.wide || root.section.kind == SectionKind.in-progress): Rectangle {
+        y: 44px;
+        height: root.view-height;
+        for l[i] in root.section.books: Cover {
+            x: i * (parent.width - root.view-width) / (root.wide ? 3 : 1);
+            width: root.view-width;
+            height: 100%;
+            book: l;
+            tapped => { root.resume-reading(l.id); }
+            if root.section.kind == SectionKind.in-progress: Rectangle {
+                y: parent.height - 10px;
+                height: 10px;
+                background: T.white;
+                Gauge { y: 2px; height: 8px; fraction: l.fraction; }
+            }
+        }
+    }
+    // A pile: each cover, whole, goes behind the previous one. The last one is therefore drawn first.
+    if !root.cards && !root.wide && root.section.kind != SectionKind.in-progress: Rectangle {
+        y: 44px;
+        height: root.view-height;
+        for k in root.number: Rectangle {
+            property <int> i: root.number - 1 - k;
+            property <length> tall: root.view-height * (self.i == 0 ? 1 : self.i == 1 ? 0.88 : 0.76);
+            property <length> wide: self.tall / 1.5;
+            x: self.i == 0 ? 0px : root.view-width + self.i * (root.spine + 6px) - self.wide;
+            y: parent.height - self.height;
+            width: self.wide + (self.i + 1 < root.number ? 1.5px : 0px);
+            height: self.tall;
+            // A white line separates the cover from the one behind.
+            background: T.white;
+            Cover {
+                x: 0;
+                width: parent.wide;
+                height: 100%;
+                book: root.section.books[parent.i];
+                tapped => { root.resume-reading(root.section.books[parent.i].id); }
+            }
+        }
+    }
+}
+
+component Home inherits Rectangle {
+    in property <Book> current;
+    in property <bool> has-current;
+    // None, one or two: those with at least one book.
+    in property <[Section]> sections;
+    in property <[Book]> recents;
+    in property <int> total;
+    in property <string> waiting;
+    in property <length> view-height;
+    in property <length> recents-block-height;
+    callback resume-reading(int);
+    callback whole-tbr();
+    callback everything();
+    property <length> recents-top: root.sections.length == 0 ? 206px : 262px + root.view-height;
+    // With no other section, the recent books take all the room.
+    property <int> per-line: root.sections.length == 0 ? 4 : 5;
+    if root.has-current: Rectangle {
+        y: 4px;
+        height: 190px;
+        Cover { x: 0; width: 127px; height: 100%; book: root.current; }
+        Rectangle {
+            x: 147px;
+            width: parent.width - 147px;
+            t := Heading {
+                x: 0;
+                y: 0;
+                width: 100%;
+                height: min(self.preferred-height, 105px);
+                text: root.current.title;
+                font-size: 28px;
+                wrap: word-wrap;
+                overflow: elide;
+                vertical-alignment: top;
+            }
+            // Three title lines only leave room for the author.
+            Label { x: 0; y: t.height + 3px; width: 100%; height: 24px; text: root.current.author; font-size: 18px; color: T.dark; overflow: elide; }
+            if root.current.chapter != "" && t.height < 80px: Label { x: 0; y: 126px; width: 100%; height: 24px; text: root.current.chapter; overflow: elide; }
+            Label { x: 0; y: 152px; height: 24px; text: root.current.state; font-size: 18px; font-weight: 700; }
+            Label { x: parent.width - self.width; y: 152px; height: 24px; text: root.current.remaining; color: T.dark; }
+            Gauge { x: 0; y: 182px; height: 8px; fraction: root.current.fraction; }
+        }
+        // The whole book can be tapped, not only its cover.
+        Rectangle { x: 0; width: 127px; border-width: z.pressed ? 5px : 0px; border-color: T.black; }
+        z := TouchArea {
+            clicked => { root.resume-reading(root.current.id); }
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { Shelf.press-book(root.current.id); } }
+        }
+    }
+    if !root.has-current: Rectangle {
+        y: 4px;
+        height: 190px;
+        Heading { x: 0; y: 40px; text: root.total == 0 ? @tr("No books yet") : @tr("What are you reading?"); }
+        Label { x: 0; y: 84px; width: 100%; wrap: word-wrap; color: T.dark; text: root.waiting != "" ? root.waiting : root.total == 0 ? @tr("Copy EPUB or CBZ files to your Kobo.") : @tr("Pick a book from your recent additions."); }
+    }
+    for p[i] in root.sections: SectionView {
+        x: i * (parent.width + 24px) / 2;
+        y: 206px;
+        width: root.sections.length == 1 ? parent.width : (parent.width - 24px) / 2;
+        height: 44px + root.view-height;
+        section: p;
+        wide: root.sections.length == 1;
+        resume-reading(l) => { root.resume-reading(l); }
+        whole-tbr => { root.whole-tbr(); }
+    }
+    if root.total > 0: Header { x: 0; y: root.recents-top; title: @tr("Recent"); next: @tr("See all"); tapped => { root.everything(); } }
+    for l[i] in root.recents: Cover {
+        x: mod(i, root.per-line) * (parent.width - self.width) / (root.per-line - 1);
+        y: root.recents-top + 44px + floor(i / root.per-line) * (root.recents-block-height + 10px);
+        width: root.recents-block-height / 1.5;
+        height: root.recents-block-height;
+        book: l;
+        tapped => { root.resume-reading(l.id); }
+    }
+}
+
+component MenuIcon inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> chosen;
+    callback tapped();
+    property <bool> inverted: zone.pressed != root.chosen;
+    y: 9px;
+    width: 46px;
+    height: 46px;
+    border-radius: 6px;
+    background: root.inverted ? T.black : T.white;
+    Icon { glyph: root.glyph; side: 26px; tint: root.inverted ? T.white : T.black; }
+    zone := TouchArea { clicked => { root.tapped(); } }
+}
+
+component RoundIcon inherits Rectangle {
+    in property <string> glyph;
+    in property <length> icon-side;
+    callback tapped();
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    background: z.pressed ? T.black : T.white;
+    Icon { side: root.icon-side; glyph: root.glyph; tint: z.pressed ? T.white : T.black; }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+component Slider inherits Rectangle {
+    in property <string> name;
+    in property <int> value;
+    in property <string> glyph;
+    // The wanted step, and whether the finger is up.
+    callback adjust(int, bool);
+    height: 108px;
+    Label { x: 24px; y: 14px; height: 24px; text: root.name; font-size: 18px; font-weight: 700; }
+    Label { x: parent.width - self.width - 24px; y: 14px; height: 24px; text: root.value; font-size: 18px; font-weight: 700; }
+    RoundIcon { x: 14px; y: 44px; icon-side: 20px; glyph: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"; tapped => { root.adjust(root.value - 1, true); } }
+    RoundIcon { x: parent.width - self.width - 14px; y: 44px; icon-side: 28px; glyph: root.glyph; tapped => { root.adjust(root.value + 1, true); } }
+    Rectangle {
+        x: 70px;
+        y: 44px;
+        width: parent.width - 140px;
+        height: 48px;
+        Rectangle { x: 0; height: 10px; border-radius: 5px; background: T.pale; }
+        Rectangle { x: 0; width: button.x + 14px; height: 10px; border-radius: 5px; background: T.black; }
+        button := Rectangle {
+            x: (parent.width - 28px) * root.value / 10;
+            width: 28px;
+            height: 28px;
+            border-radius: 14px;
+            border-width: 3px;
+            border-color: T.black;
+            background: z.pressed ? T.black : T.white;
+        }
+        z := TouchArea {
+            property <int> aimed: round(10 * min(1, max(0, (self.mouse-x - 14px) / (self.width - 28px))));
+            moved => { root.adjust(self.aimed, false); }
+            pointer-event(e) => { if (e.kind == PointerEventKind.up) { root.adjust(self.aimed, true); } }
+        }
+    }
+}
+
+component Lighting inherits Rectangle {
+    in property <Light> light;
+    callback light-up(bool, int, bool);
+    x: 90px;
+    height: 220px;
+    background: T.white;
+    border-width: T.stroke-line;
+    border-color: T.black;
+    border-radius: 22px;
+    TouchArea { }
+    Slider { y: 2px; name: @tr("Brightness"); value: root.light.brightness; glyph: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4"; adjust(n, f) => { root.light-up(false, n, f); } }
+    Rectangle { x: 2px; y: 110px; width: parent.width - 4px; height: 1px; background: T.medium; }
+    Slider { y: 111px; name: @tr("Warmth"); value: root.light.warmth; glyph: "M19 14.5A7.5 7.5 0 0 1 9.5 5A7.5 7.5 0 1 0 19 14.5Z"; adjust(n, f) => { root.light-up(true, n, f); } }
+}
+
+component Line inherits Rectangle {
+    in property <string> name;
+    height: 56px;
+    Label { x: 0; height: 100%; text: root.name; font-weight: 600; }
+}
+
+// Each name is written in its own font.
+component FontChoice inherits Rectangle {
+    in property <[FontFace]> fonts;
+    in property <int> page;
+    in property <int> pages;
+    callback choose(int);
+    callback turn-page(int);
+    callback back();
+    background: T.white;
+    TouchArea { }
+    IconButton { x: 4px; y: 4px; glyph: "M15 5L8 12L15 19"; tapped => { root.back(); } }
+    Heading { x: 58px; y: 4px; height: 46px; text: @tr("Font"); font-size: 22px; }
+    if root.pages > 1: Rectangle {
+        x: parent.width - self.width - 4px;
+        y: 4px;
+        width: 200px;
+        height: 46px;
+        IconButton { x: 0; glyph: "M15 5L8 12L15 19"; active: root.page > 0; tapped => { root.turn-page(-1); } }
+        Label { height: 100%; text: @tr("{} of {}", root.page + 1, root.pages); font-weight: 600; }
+        IconButton { x: parent.width - self.width; glyph: "M9 5L16 12L9 19"; active: root.page + 1 < root.pages; tapped => { root.turn-page(1); } }
+    }
+    for p[i] in root.fonts: Rectangle {
+        x: T.margin;
+        y: 52px + i * 54px;
+        width: parent.width - 2 * T.margin;
+        height: 54px;
+        background: z.pressed ? T.black : T.white;
+        property <color> ink: z.pressed ? T.white : T.black;
+        Rectangle { y: 0; height: 1px; background: T.light-grey; }
+        if p.chosen: Icon { x: 2px; glyph: "M5 12.5L9.5 17L19 7.5"; tint: parent.ink; }
+        Image { x: 36px; y: 3px; width: 300px; height: 50px; source: p.name; image-fit: fill; colorize: parent.ink; }
+        Label { x: parent.width - self.width - 4px; height: 100%; text: p.note; font-size: 15px; color: z.pressed ? T.white : T.dark; }
+        z := TouchArea { clicked => { root.choose(p.id); } }
+    }
+    Rectangle { x: T.margin; y: 268px; width: parent.width - 2 * T.margin; height: 1px; background: T.light-grey; }
+    Label { x: T.margin; y: 276px; width: parent.width - 2 * T.margin; height: 48px; text: @tr("To add one, connect your Kobo to your computer and copy the font file, TTF or OTF, into the “fonts” folder."); font-size: 15px; wrap: word-wrap; color: T.dark; }
+    Rectangle { y: parent.height - self.height; height: T.stroke-line; background: T.black; }
+}
+
+component Toc inherits Rectangle {
+    in property <string> title;
+    in property <[Chapter]> chapters;
+    in property <[Bookmark]> bookmarks;
+    in property <bool> bookmarked-pages;
+    callback change(bool);
+    callback remove-it(int);
+    callback choose-bookmark(int);
+    in property <bool> numbered;
+    in property <int> page;
+    in property <int> pages;
+    callback choose(int);
+    callback turn-page(int);
+    callback dismiss();
+    background: T.white;
+    // What is not a chapter must not touch the page below.
+    TouchArea { }
+    Heading { x: T.margin; y: 14px; width: parent.width - 2 * T.margin - 64px; height: 46px; text: root.title; font-size: 24px; overflow: elide; }
+    IconButton { x: parent.width - T.margin - self.width + 11px; y: 14px; glyph: "M6 6L18 18M18 6L6 18"; tapped => { root.dismiss(); } }
+    Choice {
+        x: T.margin;
+        y: 74px;
+        width: self.preferred-width;
+        options: [@tr("Chapters"), @tr("Bookmarks")];
+        chosen: root.bookmarked-pages ? 1 : 0;
+        choose(i) => { root.change(i == 1); }
+    }
+    for m[i] in root.bookmarked-pages ? root.bookmarks : []: Rectangle {
+        x: T.margin;
+        y: 136px + i * 88px;
+        width: parent.width - 2 * T.margin;
+        height: 88px;
+        Rectangle { y: 0; height: 1px; background: T.light-grey; }
+        Rectangle {
+            x: 0;
+            y: 1px;
+            width: parent.width - 58px;
+            height: parent.height - 1px;
+            background: zm.pressed ? T.black : T.white;
+            Label { x: 12px; y: 18px; width: parent.width - 24px; height: 26px; text: m.text; font-family: "Literata"; font-size: 17px; overflow: elide; color: zm.pressed ? T.white : T.black; }
+            // A long title is cut, never the page number.
+            property <length> place: min(title.preferred-width, self.width - 24px - number-label.preferred-width);
+            title := Label { x: 12px; y: 47px; width: parent.place; height: 22px; text: m.chapter; font-size: 15px; overflow: elide; color: zm.pressed ? T.white : T.dark; }
+            number-label := Label { x: 12px + parent.place; y: 47px; height: 22px; text: m.chapter == "" ? @tr("Page {}", m.page) : @tr(", page {}", m.page); font-size: 15px; color: zm.pressed ? T.white : T.dark; }
+            zm := TouchArea { clicked => { root.choose-bookmark(m.id); } }
+        }
+        Rectangle {
+            x: parent.width - 50px;
+            y: 21px;
+            width: 50px;
+            height: 46px;
+            border-radius: 6px;
+            background: zr.pressed ? T.black : T.white;
+            Icon { side: 26px; full: true; glyph: "M7 4H17V20L12 16L7 20Z"; tint: zr.pressed ? T.white : T.black; }
+            zr := TouchArea { clicked => { root.remove-it(m.id); } }
+        }
+    }
+    for c[i] in root.bookmarked-pages ? [] : root.chapters: Rectangle {
+        x: T.margin;
+        y: 136px + i * 70px;
+        width: parent.width - 2 * T.margin;
+        height: 70px;
+        property <bool> inverted: z.pressed != c.current;
+        background: inverted ? T.black : T.white;
+        Rectangle { y: 0; height: 1px; background: T.light-grey; }
+        Label { x: 12px; width: 40px; height: 100%; text: c.number-label; font-weight: 700; color: parent.inverted ? T.white : T.black; }
+        Text {
+            x: 12px + (root.numbered ? 48px : 0px) + min(3, c.depth - 1) * 20px;
+            width: parent.width - self.x - 72px;
+            height: 100%;
+            text: c.title;
+            font-family: "Literata";
+            font-size: 17px;
+            wrap: word-wrap;
+            overflow: elide;
+            vertical-alignment: center;
+            color: parent.inverted ? T.white : T.black;
+        }
+        Label { x: parent.width - self.width - 12px; height: 100%; text: c.page; font-weight: 600; color: parent.inverted ? T.white : T.black; }
+        z := TouchArea { clicked => { root.choose(c.id); } }
+    }
+    if root.bookmarked-pages && root.bookmarks.length == 0: Label { x: T.margin; y: 150px; width: parent.width - 2 * T.margin; wrap: word-wrap; text: @tr("No bookmarks yet. To add one, tap the bookmark in the menu."); color: T.dark; }
+    if !root.bookmarked-pages && root.chapters.length == 0: Label { x: T.margin; y: 150px; text: @tr("This book has no table of contents."); color: T.dark; }
+    if root.pages > 1: Rectangle {
+        x: T.margin;
+        y: parent.height - 58px;
+        width: parent.width - 2 * T.margin;
+        height: 50px;
+        Rectangle { y: 0; height: 1px; background: T.medium; }
+        IconButton { x: 0; y: 3px; glyph: "M15 5L8 12L15 19"; active: root.page > 0; tapped => { root.turn-page(-1); } }
+        Label { height: 100%; text: @tr("Page {} of {}", root.page + 1, root.pages); font-weight: 600; }
+        IconButton { x: parent.width - self.width; y: 3px; glyph: "M9 5L16 12L9 19"; active: root.page + 1 < root.pages; tapped => { root.turn-page(1); } }
+    }
+}
+
+// A discreet line, centred above or below the text. A title that is too long is cut, never the pages.
+component PositionMark inherits Rectangle {
+    in property <string> title;
+    in property <string> pages;
+    property <string> end: root.title != "" && root.pages != "" ? " · " + root.pages : root.pages;
+    property <length> place: min(t.preferred-width, root.width - f.preferred-width);
+    t := Label {
+        x: (root.width - root.place - f.preferred-width) / 2;
+        width: root.place;
+        height: 100%;
+        text: root.title.to-uppercase();
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        color: T.dark;
+        overflow: elide;
+    }
+    f := Label {
+        x: t.x + root.place;
+        height: 100%;
+        text: root.end.to-uppercase();
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        color: T.dark;
+    }
+}
+
+component Progression inherits Rectangle {
+    in property <float> fraction;
+    height: 7px;
+    // All in black: on e-ink, a thin grey line gets lost. The thickness shows what has been read.
+    Rectangle { x: 0; y: parent.height - 2px; width: 100%; height: 2px; background: T.black; }
+    Rectangle { x: 0; width: parent.width * min(1, max(0, root.fraction)); background: T.black; }
+}
+
+// In menu order: what is pinned, then a way to pin the page on screen.
+component PinStrip inherits Rectangle {
+    in property <[Pin]> pins;
+    in property <bool> can-pin;
+    callback look(int);
+    callback add-pin();
+    property <length> step: (self.width - 2 * T.margin + 14px) / 3;
+    height: 84px;
+    background: T.white;
+    TouchArea { }
+    Rectangle { y: 0; height: T.stroke-line; background: T.black; }
+    for e[i] in root.pins: Rectangle {
+        x: T.margin - 6px + i * root.step;
+        y: 9px;
+        width: root.step - 2px;
+        height: 68px;
+        border-radius: 6px;
+        background: z.pressed ? T.black : T.white;
+        Rectangle {
+            x: 6px;
+            y: 4px;
+            width: 45px;
+            height: 59px;
+            background: T.medium;
+            Image { x: 1px; y: 1px; width: 43px; height: 57px; source: e.thumbnail; image-fit: fill; }
+        }
+        Label { x: 61px; y: 11px; width: parent.width - 65px; height: 22px; text: e.name; font-weight: 700; overflow: elide; color: z.pressed ? T.white : T.black; }
+        Label { x: 61px; y: 34px; height: 22px; text: @tr("Page {}", e.page); font-size: 15px; color: z.pressed ? T.white : T.dark; }
+        z := TouchArea { clicked => { root.look(e.id); } }
+    }
+    if root.can-pin: Rectangle {
+        x: T.margin - 6px + root.pins.length * root.step;
+        y: 9px;
+        width: root.step - 2px;
+        height: 68px;
+        border-radius: 6px;
+        background: ze.pressed ? T.black : T.white;
+        Icon { x: 6px; glyph: "M9 3H15L14 10L18 14H6L10 10ZM12 14V21"; tint: ze.pressed ? T.white : T.black; }
+        Label { x: 38px; width: parent.width - 42px; height: 100%; text: @tr("Pin this page"); font-weight: 600; wrap: word-wrap; color: ze.pressed ? T.white : T.black; }
+        ze := TouchArea { clicked => { root.add-pin(); } }
+    }
+}
+
+// Drag to move. The image only follows once the finger lifts: e-ink is too slow.
+component Draggable inherits Rectangle {
+    in property <image> image;
+    callback drag(length, length);
+    clip: true;
+    Image { width: 100%; height: 100%; source: root.image; image-fit: fill; }
+    z := TouchArea {
+        clicked => {
+            if (abs((self.mouse-x - self.pressed-x) / 1px) + abs((self.mouse-y - self.pressed-y) / 1px) > 8) {
+                root.drag(self.mouse-x - self.pressed-x, self.mouse-y - self.pressed-y);
+            }
+        }
+    }
+}
+
+component PinnedPage inherits Rectangle {
+    in property <string> name;
+    in property <int> page;
+    in property <image> image;
+    in property <string> zoom;
+    in property <bool> pinned;
+    callback toggle();
+    callback zoom-by(int);
+    callback turn-page();
+    callback drag(length, length);
+    callback go-to();
+    callback dismiss();
+    TouchArea { clicked => { root.dismiss(); } }
+    Rectangle {
+        x: 20px;
+        y: 56px;
+        width: parent.width - 40px;
+        height: parent.height - 112px;
+        background: T.white;
+        border-width: T.stroke-line;
+        border-color: T.black;
+        border-radius: 6px;
+        TouchArea { }
+        property <length> place: min(name.preferred-width, self.width - 180px - page.preferred-width);
+        name := Label { x: 18px; y: 2px; width: parent.place; height: 60px; text: root.name; font-size: 18px; font-weight: 700; overflow: elide; }
+        page := Label { x: 28px + parent.place; y: 2px; height: 60px; text: @tr("Page {}", root.page); color: T.dark; }
+        MenuIcon { x: parent.width - 154px; glyph: "M9 3H15L14 10L18 14H6L10 10ZM12 14V21"; chosen: root.pinned; tapped => { root.toggle(); } }
+        MenuIcon { x: parent.width - 104px; glyph: "M20 11A8 8 0 1 0 17.7 17.3M20 5V11H14"; tapped => { root.turn-page(); } }
+        MenuIcon { x: parent.width - 54px; glyph: "M6 6L18 18M18 6L6 18"; tapped => { root.dismiss(); } }
+        Rectangle { x: 2px; y: 61px; width: parent.width - 4px; height: 1px; background: T.medium; }
+        Draggable { x: 2px; y: 62px; width: parent.width - 4px; height: parent.height - 130px; image: root.image; drag(x, y) => { root.drag(x, y); } }
+        Rectangle { x: 2px; y: parent.height - 68px; width: parent.width - 4px; height: 1px; background: T.medium; }
+        Counter { x: 14px; y: parent.height - 60px; width: 186px; value: root.zoom; change(n) => { root.zoom-by(n); } }
+        Button { x: parent.width - self.width - 14px; y: parent.height - 60px; width: 160px; height: 50px; text: @tr("Go to page"); tapped => { root.go-to(); } }
+    }
+}
+
+// Part of a comic page, seen up close.
+component EnlargedComicPage inherits Rectangle {
+    in property <image> image;
+    in property <string> zoom;
+    callback zoom-by(int);
+    callback drag(length, length);
+    callback dismiss();
+    background: T.white;
+    Draggable { y: 0; width: 100%; height: parent.height - 62px; image: root.image; drag(x, y) => { root.drag(x, y); } }
+    Rectangle {
+        y: parent.height - 62px;
+        height: 62px;
+        background: T.white;
+        TouchArea { }
+        Rectangle { y: 0; height: T.stroke-line; background: T.black; }
+        Rectangle {
+            x: 12px;
+            y: 8px;
+            width: 160px;
+            height: 48px;
+            border-radius: 6px;
+            background: z.pressed ? T.black : T.white;
+            Icon { x: 0; glyph: "M15 5L8 12L15 19"; tint: z.pressed ? T.white : T.black; }
+            Label { x: 30px; height: 100%; text: @tr("Full page"); font-weight: 700; color: z.pressed ? T.white : T.black; }
+            z := TouchArea { clicked => { root.dismiss(); } }
+        }
+        Counter { x: parent.width - self.width - 8px; y: 7px; width: 186px; value: root.zoom; change(n) => { root.zoom-by(n); } }
+    }
+}
+
+component Reading inherits Rectangle {
+    in property <image> page;
+    // A comic: the page takes everything, with no text to adjust or search.
+    in property <bool> comic-page;
+    in property <PageLines> page-lines;
+    in property <Preferences> preferences;
+    in property <string> progress;
+    in property <string> time;
+    in property <int> battery;
+    in property <bool> charging;
+    in property <string> waiting;
+    in property <Panel> panel;
+    in property <string> chapter;
+    in property <string> rest;
+    in property <bool> has-chapters;
+    in property <bool> bookmarked;
+    callback add-bookmark();
+    in property <[Pin]> pins;
+    in property <bool> can-pin;
+    callback add-pin();
+    callback view-pin(int);
+    in property <float> fraction;
+    in property <TextSettings> text;
+    in property <image> preview;
+    callback turn-page(int);
+    callback show(Panel);
+    callback home();
+    callback settings();
+    in property <Light> light;
+    callback light-up(bool, int, bool);
+    callback aim(float);
+    callback neighbour-chapter(int);
+    callback adjust(Setting, int);
+    in property <[FontFace]> fonts;
+    in property <int> font-page;
+    in property <int> font-pages;
+    callback choose-font(int);
+    callback turn-fonts(int);
+    property <bool> change-text-setting: root.panel == Panel.text || root.panel == Panel.font-face;
+    Image { width: 100%; height: 100%; source: root.page; image-fit: fill; }
+    // The corner bookmark takes its room on both sides: the title stays in the middle.
+    property <length> edge: T.margin + (root.bookmarked ? 28px : 0px);
+    if root.bookmarked: Path {
+        x: parent.width - T.margin - 20px;
+        y: 0;
+        width: 20px;
+        height: 34px;
+        viewbox-width: 20;
+        viewbox-height: 34;
+        commands: "M0 0H20V34L10 26L0 34Z";
+        fill: T.black;
+    }
+    if !root.comic-page: PositionMark { x: root.edge; y: 0; width: parent.width - 2 * root.edge; height: 52px; title: root.page-lines.top; pages: root.page-lines.top-pages; }
+    if !root.comic-page: PositionMark { x: T.margin; y: parent.height - 48px; width: parent.width - 2 * T.margin; height: 44px; title: root.page-lines.bottom; pages: root.page-lines.bottom-pages; }
+    if root.preferences.bar && !root.comic-page: Progression { y: parent.height - self.height; fraction: root.fraction; }
+    // -1 to go back, 1 to go forward, 0 for the menu. The same arrangements as the drawings in `GestureSettings`.
+    pure function zone(x: float, y: float) -> int {
+        if (root.preferences.zones == 1) {
+            return x < 0.31 ? -1 : x < 0.69 && y > 0.75 ? 0 : 1;
+        }
+        if (root.preferences.zones == 2) {
+            return x > 0.69 ? -1 : x > 0.31 && y > 0.75 ? 0 : 1;
+        }
+        if (root.preferences.zones == 3) {
+            return y < 0.36 ? -1 : y < 0.64 ? 0 : 1;
+        }
+        return x < 0.3333 ? -1 : x < 0.6667 ? 0 : 1;
+    }
+    if root.panel == Panel.no-one: TouchArea {
+        property <int> aimed: root.zone(self.mouse-x / self.width, self.mouse-y / self.height);
+        clicked => {
+            if (self.aimed == 0) {
+                root.show(Panel.menu);
+            } else if (root.preferences.turn-page != 2) {
+                root.turn-page(self.aimed);
+            }
+        }
+    }
+    if root.panel == Panel.menu || root.change-text-setting || root.panel == Panel.light: Rectangle {
+        TouchArea { clicked => { root.show(Panel.no-one); } }
+        if root.change-text-setting: Rectangle {
+            y: root.panel == Panel.font-face ? 436px : 404px;
+            height: parent.height - self.y;
+            background: T.white;
+            Image { width: 100%; height: 100%; source: root.preview; image-fit: fill; }
+        }
+        // Laid out as on the home screen, and only with the menu: nothing distracts from the page.
+        Rectangle {
+            y: 0;
+            height: 36px;
+            background: T.white;
+            TouchArea { }
+            Label { x: T.margin; y: 8px; height: 24px; text: root.time; font-weight: 600; }
+            if root.battery >= 0: Battery { x: parent.width - self.width - T.margin; y: 8px; charge: root.battery; charging: root.charging; }
+        }
+        Rectangle {
+            y: 36px;
+            height: 64px;
+            background: T.white;
+            TouchArea { }
+            Rectangle {
+                x: 12px;
+                y: 9px;
+                width: 110px;
+                height: 46px;
+                border-radius: 6px;
+                background: za.pressed ? T.black : T.white;
+                Icon { x: 0; glyph: "M15 5L8 12L15 19"; tint: za.pressed ? T.white : T.black; }
+                Label { x: 30px; height: 100%; text: @tr("Home"); font-weight: 700; color: za.pressed ? T.white : T.black; }
+                za := TouchArea { clicked => { root.home(); } }
+            }
+            MenuIcon {
+                x: parent.width - (root.comic-page ? 58px : 258px);
+                glyph: "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12M12 3V5M12 19V21M3 12H5M19 12H21M5.6 5.6L7 7M17 17L18.4 18.4M18.4 5.6L17 7M7 17L5.6 18.4";
+                chosen: root.panel == Panel.light;
+                tapped => { root.show(root.panel == Panel.light ? Panel.menu : Panel.light); }
+            }
+            MenuIcon { x: parent.width - (root.comic-page ? 108px : 308px); glyph: "M4 7H13M19 7H20M4 17H5M11 17H20M18.6 7A2.6 2.6 0 1 1 13.4 7A2.6 2.6 0 1 1 18.6 7M10.6 17A2.6 2.6 0 1 1 5.4 17A2.6 2.6 0 1 1 10.6 17"; tapped => { root.settings(); } }
+            if !root.comic-page: MenuIcon {
+                x: parent.width - 208px;
+                glyph: "M3 18L7.5 6L12 18M4.6 14H10.4M14 18L17 10L20 18M15 15.6H19";
+                chosen: root.change-text-setting;
+                tapped => { root.show(root.change-text-setting ? Panel.menu : Panel.text); }
+            }
+            if !root.comic-page: MenuIcon {
+                x: parent.width - 158px;
+                glyph: "M9 6H20M9 12H20M9 18H20M4.5 6H4.51M4.5 12H4.51M4.5 18H4.51";
+                tapped => { root.show(Panel.toc); }
+            }
+            if !root.comic-page: MenuIcon { x: parent.width - 108px; glyph: "M17.5 11A6.5 6.5 0 1 1 4.5 11A6.5 6.5 0 1 1 17.5 11M16 16L20.5 20.5"; tapped => { root.show(Panel.search); } }
+            if !root.comic-page: MenuIcon { x: parent.width - 58px; glyph: "M7 4H17V20L12 16L7 20Z"; chosen: root.bookmarked; tapped => { root.add-bookmark(); } }
+            Rectangle { y: parent.height - self.height; height: T.stroke-line; background: T.black; }
+        }
+        if root.panel == Panel.text: Rectangle {
+            y: 100px;
+            height: 304px;
+            background: T.white;
+            TouchArea { }
+            Rectangle {
+                x: T.margin;
+                width: parent.width - 2 * T.margin;
+                Line {
+                    y: 11px;
+                    name: @tr("Font");
+                    Rectangle {
+                        x: parent.width - self.width;
+                        width: 200px;
+                        height: 50px;
+                        border-width: T.stroke-line;
+                        border-color: T.black;
+                        border-radius: 6px;
+                        background: zp.pressed ? T.black : T.white;
+                        Label { x: 16px; width: parent.width - 56px; height: 100%; text: root.text.font-face; font-weight: 700; overflow: elide; color: zp.pressed ? T.white : T.black; }
+                        Icon { x: parent.width - 34px; side: 22px; glyph: "M9 5L16 12L9 19"; tint: zp.pressed ? T.white : T.black; }
+                        zp := TouchArea { clicked => { root.show(Panel.font-face); } }
+                    }
+                }
+                Line { y: 67px; name: @tr("Size"); Counter { x: parent.width - self.width; value: root.text.size; change(n) => { root.adjust(Setting.size, n); } } }
+                Line { y: 123px; name: @tr("Line spacing"); Counter { x: parent.width - self.width; value: root.text.line-spacing; change(n) => { root.adjust(Setting.line-spacing, n); } } }
+                Line { y: 179px; name: @tr("Margins"); Counter { x: parent.width - self.width; value: root.text.margin; change(n) => { root.adjust(Setting.margin, n); } } }
+                Line {
+                    y: 235px;
+                    name: @tr("Justified text");
+                    Button {
+                        x: parent.width - self.width;
+                        width: 200px;
+                        height: 50px;
+                        text: root.text.justified ? @tr("Yes") : @tr("No");
+                        primary: root.text.justified;
+                        tapped => { root.adjust(Setting.justified, 1); }
+                    }
+                }
+            }
+            Rectangle { y: parent.height - self.height; height: T.stroke-line; background: T.black; }
+        }
+        if root.panel == Panel.font-face: FontChoice {
+            y: 100px;
+            height: 336px;
+            fonts: root.fonts;
+            page: root.font-page;
+            pages: root.font-pages;
+            choose(i) => { root.choose-font(i); }
+            turn-page(n) => { root.turn-fonts(n); }
+            back => { root.show(Panel.text); }
+        }
+        if root.panel == Panel.light: Lighting { y: 114px; width: parent.width - 114px; light: root.light; light-up(c, n, f) => { root.light-up(c, n, f); } }
+        if root.panel == Panel.menu && !root.comic-page: PinStrip {
+            y: parent.height - (root.has-chapters ? 136px : 108px) - 84px;
+            pins: root.pins;
+            can-pin: root.can-pin;
+            look(i) => { root.view-pin(i); }
+            add-pin => { root.add-pin(); }
+        }
+        if root.panel == Panel.menu: Rectangle {
+            y: parent.height - self.height;
+            height: root.has-chapters ? 136px : 108px;
+            background: T.white;
+            TouchArea { }
+            // Without the strip of pinned pages above, this one closes the menu.
+            Rectangle { y: 0; height: root.comic-page ? T.stroke-line : 1px; background: root.comic-page ? T.black : T.medium; }
+            Label { x: T.margin; y: 14px; height: 22px; width: parent.width - 2 * T.margin - 170px; text: root.chapter; font-weight: 700; overflow: elide; }
+            Label { x: parent.width - self.width - T.margin; y: 14px; height: 22px; text: @tr("Page {}", root.progress); font-weight: 700; }
+            if root.has-chapters: IconButton { x: T.margin - 10px; y: 42px; width: 44px; glyph: "M15 5L8 12L15 19"; tapped => { root.neighbour-chapter(-1); } }
+            if root.has-chapters: IconButton { x: parent.width - self.width - T.margin + 10px; y: 42px; width: 44px; glyph: "M9 5L16 12L9 19"; tapped => { root.neighbour-chapter(1); } }
+            bar := Rectangle {
+                x: root.has-chapters ? 68px : T.margin;
+                y: 42px;
+                width: parent.width - 2 * self.x;
+                height: 46px;
+                Rectangle { x: 0; height: 6px; border-radius: 3px; background: T.pale; }
+                Rectangle { x: 0; width: button.x + 13px; height: 6px; border-radius: 3px; background: T.black; }
+                button := Rectangle {
+                    x: (parent.width - 26px) * min(1, max(0, root.fraction));
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    border-width: 3px;
+                    border-color: T.black;
+                    background: zb.pressed ? T.black : T.white;
+                }
+                // The page only follows once the finger lifts: e-ink is too slow for a sliding cursor.
+                zb := TouchArea { clicked => { root.aim(min(1, max(0, (self.mouse-x - 13px) / (self.width - 26px)))); } }
+            }
+            if root.has-chapters: Label { x: T.margin; y: 96px; height: 22px; text: root.rest; font-size: 15px; color: T.dark; }
+        }
+    }
+    if root.waiting != "": Rectangle {
+        width: 360px;
+        height: 96px;
+        background: T.white;
+        border-width: T.stroke-line;
+        border-color: T.black;
+        border-radius: 6px;
+        Label { text: root.waiting; font-weight: 600; }
+    }
+}
+
+// A page found: a way to go to the next match, return to where one was reading, or stay here by tapping the text.
+// The bars take the place of the lines around the page, never that of the text.
+component FoundPage inherits Rectangle {
+    in property <image> page;
+    in property <int> current;
+    in property <int> total;
+    in property <int> origin;
+    callback list();
+    callback stay();
+    callback come-back();
+    callback neighbour(int);
+    background: T.white;
+    Image { width: 100%; height: 100%; source: root.page; image-fit: fill; }
+    TouchArea { clicked => { root.stay(); } }
+    Rectangle {
+        y: 0;
+        height: 50px;
+        background: T.white;
+        TouchArea { }
+        Rectangle {
+            x: 12px;
+            y: 1px;
+            width: 122px;
+            height: 46px;
+            border-radius: 6px;
+            background: zl.pressed ? T.black : T.white;
+            Icon { x: 0; glyph: "M15 5L8 12L15 19"; tint: zl.pressed ? T.white : T.black; }
+            Label { x: 30px; height: 100%; text: @tr("Results"); font-weight: 700; color: zl.pressed ? T.white : T.black; }
+            zl := TouchArea { clicked => { root.list(); } }
+        }
+        Rectangle {
+            x: parent.width - self.width - 12px;
+            y: 1px;
+            width: r.preferred-width + 24px;
+            height: 46px;
+            border-radius: 6px;
+            background: zr.pressed ? T.black : T.white;
+            r := Label { x: 12px; height: 100%; text: @tr("Back to page {}", root.origin); font-weight: 700; color: zr.pressed ? T.white : T.black; }
+            zr := TouchArea { clicked => { root.come-back(); } }
+        }
+        Rectangle { y: parent.height - self.height; height: T.stroke-line; background: T.black; }
+    }
+    Rectangle {
+        y: parent.height - 48px;
+        height: 48px;
+        background: T.white;
+        TouchArea { }
+        Rectangle { y: 0; height: T.stroke-line; background: T.black; }
+        IconButton { x: 4px; y: 2px; glyph: "M15 5L8 12L15 19"; active: root.current > 1; tapped => { root.neighbour(-1); } }
+        Label { height: 100%; text: @tr("Match {} of {}", root.current, root.total); font-weight: 600; }
+        IconButton { x: parent.width - self.width - 4px; y: 2px; glyph: "M9 5L16 12L9 19"; active: root.current < root.total; tapped => { root.neighbour(1); } }
+    }
+}
+
+component Entry inherits Rectangle {
+    in property <string> name;
+    in property <string> value;
+    in property <string> glyph: "M5 9L12 16L19 9";
+    callback tapped();
+    height: 58px;
+    background: z.pressed ? T.black : T.white;
+    Rectangle { y: 0; height: 1px; background: T.light-grey; }
+    Label { x: 0; height: 100%; text: root.name; font-weight: 600; color: z.pressed ? T.white : T.black; }
+    Label { x: parent.width - self.width - 28px; height: 100%; text: root.value; color: z.pressed ? T.white : T.dark; }
+    Icon { x: parent.width - self.width; side: 18px; glyph: root.glyph; tint: z.pressed ? T.white : T.black; }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+component Cell inherits Rectangle {
+    in property <string> name;
+    in property <bool> ticked;
+    callback tapped();
+    height: 58px;
+    background: z.pressed ? T.black : T.white;
+    Rectangle { y: 0; height: 1px; background: T.light-grey; }
+    Label { x: 0; height: 100%; text: root.name; font-weight: 600; color: z.pressed ? T.white : T.black; }
+    Rectangle {
+        x: parent.width - self.width;
+        width: 26px;
+        height: 26px;
+        border-width: T.stroke-line;
+        border-color: T.black;
+        border-radius: 4px;
+        background: T.white;
+        if root.ticked: Icon { side: 20px; glyph: "M5 12.5L9.5 17L19 7.5"; }
+    }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+// The values of a setting, over the screen. Tapping elsewhere closes it.
+component List inherits Rectangle {
+    in property <[string]> options;
+    in property <int> chosen;
+    in property <length> edge;
+    // Upwards when there is not enough room below.
+    in property <bool> rises;
+    callback choose(int);
+    callback dismiss();
+    TouchArea { clicked => { root.dismiss(); } }
+    Rectangle {
+        x: parent.width - self.width - T.margin;
+        y: root.rises ? root.edge - self.height : root.edge;
+        width: 250px;
+        height: root.options.length * 48px + 2 * T.stroke-line;
+        background: T.white;
+        border-width: T.stroke-line;
+        border-color: T.black;
+        border-radius: 6px;
+        for v[i] in root.options: Rectangle {
+            property <bool> inverted: z.pressed != (i == root.chosen);
+            x: T.stroke-line;
+            y: T.stroke-line + i * 48px;
+            width: parent.width - 2 * T.stroke-line;
+            height: 48px;
+            border-radius: 4px;
+            background: self.inverted ? T.black : T.white;
+            Label { x: 14px; height: 100%; text: v; font-weight: 600; color: parent.inverted ? T.white : T.black; }
+            z := TouchArea { clicked => { root.choose(i); } }
+        }
+    }
+}
+
+// The frame shared by the reading settings pages.
+component SettingsSheet inherits Rectangle {
+    in property <string> section;
+    in property <int> number-label;
+    in property <bool> dans-livre;
+    callback go-to(Screen);
+    background: T.white;
+    Rectangle {
+        x: 12px;
+        y: 9px;
+        width: 118px;
+        height: 46px;
+        border-radius: 6px;
+        background: zr.pressed ? T.black : T.white;
+        Icon { x: 0; glyph: "M15 5L8 12L15 19"; tint: zr.pressed ? T.white : T.black; }
+        Label { x: 30px; height: 100%; text: root.dans-livre ? @tr("Book") : @tr("Menu"); font-weight: 700; color: zr.pressed ? T.white : T.black; }
+        zr := TouchArea { clicked => { root.go-to(root.dans-livre ? Screen.reading : Screen.settings); } }
+    }
+    Rectangle { y: 62px; height: T.stroke-line; background: T.black; }
+    Heading { x: T.margin; y: 78px; height: 40px; text: @tr("Reading"); }
+    Heading { x: T.margin; y: 128px; height: 32px; text: root.section; font-size: 19px; }
+    Rectangle {
+        x: T.margin;
+        y: parent.height - 58px;
+        width: parent.width - 2 * T.margin;
+        height: 50px;
+        Rectangle { y: 0; height: 1px; background: T.medium; }
+        IconButton { x: 0; y: 3px; glyph: "M15 5L8 12L15 19"; active: root.number-label == 2; tapped => { root.go-to(Screen.page-settings); } }
+        Label { height: 100%; text: @tr("Page {} of {}", root.number-label, 2); font-weight: 600; }
+        IconButton { x: parent.width - self.width; y: 3px; glyph: "M9 5L16 12L9 19"; active: root.number-label == 1; tapped => { root.go-to(Screen.gesture-settings); } }
+    }
+}
+
+component PageSettings inherits SettingsSheet {
+    in property <Preferences> preferences;
+    callback choose(ReadingSetting, int);
+    property <[string]> page-lines: [@tr("Chapter pages"), @tr("Book pages"), @tr("Nothing")];
+    property <[string]> cleanings: [@tr("Every page"), @tr("Every chapter")];
+    property <[string]> outlines: [@tr("Thin"), @tr("Medium"), @tr("Thick")];
+    property <[string]> titles: [@tr("Chapter I"), @tr("Around the World in 80 Days"), ""];
+    property <[string]> pages: [@tr("{} of {}", 1, 7), @tr("{} of {}", 4, 268), ""];
+    // The open list: 0 none, then in screen order.
+    property <int> open-item;
+    section: @tr("Around the page");
+    number-label: 1;
+    Rectangle {
+        x: T.margin;
+        y: 166px;
+        width: parent.width - 2 * T.margin;
+        height: parent.height - 166px - 58px;
+        Entry { y: 0; name: @tr("Header"); value: root.page-lines[root.preferences.top]; tapped => { root.open-item = 1; } }
+        Entry { y: 58px; name: @tr("Footer"); value: root.page-lines[root.preferences.bottom]; tapped => { root.open-item = 2; } }
+        Cell { y: 116px; name: @tr("Progress bar"); ticked: root.preferences.bar; tapped => { root.choose(ReadingSetting.bar, 0); } }
+        Rectangle {
+            y: 182px;
+            height: 138px;
+            border-width: 1px;
+            border-color: T.medium;
+            PositionMark { x: 16px; y: 0; width: parent.width - 32px; height: 36px; title: root.titles[root.preferences.top]; pages: root.pages[root.preferences.top]; }
+            for l[i] in [1, 1, 1, 0.6]: Rectangle { x: 40px; y: 45px + i * 14px; width: (parent.width - 80px) * l; height: 2px; background: T.light-grey; }
+            PositionMark { x: 16px; y: 96px; width: parent.width - 32px; height: 36px; title: root.titles[root.preferences.bottom]; pages: root.pages[root.preferences.bottom]; }
+            if root.preferences.bar: Progression { y: parent.height - self.height; fraction: 0.22; }
+        }
+        Heading { x: 0; y: 332px; height: 32px; text: @tr("Screen"); font-size: 19px; }
+        Entry { y: 370px; name: @tr("Refresh the screen"); value: root.cleanings[root.preferences.cleaning]; tapped => { root.open-item = 3; } }
+        Entry { y: 428px; name: @tr("Outlines"); value: root.outlines[root.preferences.outlines]; tapped => { root.open-item = 4; } }
+    }
+    if root.open-item == 1 || root.open-item == 2: List {
+        options: root.page-lines;
+        chosen: root.open-item == 1 ? root.preferences.top : root.preferences.bottom;
+        edge: 166px + root.open-item * 58px - 4px;
+        choose(i) => { root.choose(root.open-item == 1 ? ReadingSetting.top : ReadingSetting.bottom, i); root.open-item = 0; }
+        dismiss => { root.open-item = 0; }
+    }
+    if root.open-item == 3: List {
+        options: root.cleanings;
+        chosen: root.preferences.cleaning;
+        edge: 166px + 370px + 4px;
+        rises: true;
+        choose(i) => { root.choose(ReadingSetting.cleaning, i); root.open-item = 0; }
+        dismiss => { root.open-item = 0; }
+    }
+    if root.open-item == 4: List {
+        options: root.outlines;
+        chosen: root.preferences.outlines;
+        edge: 166px + 428px + 4px;
+        rises: true;
+        choose(i) => { root.choose(ReadingSetting.outlines, i); root.open-item = 0; }
+        dismiss => { root.open-item = 0; }
+    }
+}
+
+component Disposition inherits Rectangle {
+    in property <string> strokes;
+    in property <string> signs;
+    in property <bool> chosen;
+    callback tapped();
+    width: 94px;
+    height: 122px;
+    border-radius: 6px;
+    border-width: root.chosen != z.pressed ? 5px : 1px;
+    border-color: root.chosen != z.pressed ? T.black : T.medium;
+    for c[i] in [root.strokes, root.signs]: Path {
+        x: 5px;
+        y: 5px;
+        width: 84px;
+        height: 112px;
+        viewbox-width: 84;
+        viewbox-height: 112;
+        commands: c;
+        stroke: i == 0 ? T.medium : T.black;
+        stroke-width: i == 0 ? 1px : 2px;
+        stroke-line-cap: round;
+    }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+component GestureSettings inherits SettingsSheet {
+    in property <Preferences> preferences;
+    callback choose(ReadingSetting, int);
+    property <[string]> manners: [@tr("Tap or swipe"), @tr("Tap"), @tr("Swipe")];
+    property <bool> open-item;
+    section: @tr("Taps and gestures");
+    number-label: 2;
+    Rectangle {
+        x: T.margin;
+        y: 166px;
+        width: parent.width - 2 * T.margin;
+        height: parent.height - 166px - 58px;
+        Label { x: 0; y: 0; height: 22px; text: @tr("Where to tap to go back, open the menu and go forward."); color: T.dark; }
+        for d[i] in [
+            { strokes: "M28 0V112M56 0V112", signs: "M17 50L11 56L17 62M35 51H49M35 56H49M35 61H49M67 50L73 56L67 62" },
+            { strokes: "M26 0V112M26 84H58V112", signs: "M16 50L10 56L16 62M52 44L58 50L52 56M35 93H49M35 98H49M35 103H49" },
+            { strokes: "M58 0V112M26 112V84H58", signs: "M26 44L32 50L26 56M74 50L68 56L74 62M35 93H49M35 98H49M35 103H49" },
+            { strokes: "M0 40H84M0 72H84", signs: "M45 14L39 20L45 26M35 51H49M35 56H49M35 61H49M39 86L45 92L39 98" },
+        ]: Disposition {
+            x: i * (parent.width - 94px) / 3;
+            y: 36px;
+            strokes: d.strokes;
+            signs: d.signs;
+            chosen: root.preferences.zones == i;
+            tapped => { root.choose(ReadingSetting.zones, i); }
+        }
+        Entry { y: 180px; name: @tr("Turn pages"); value: root.manners[root.preferences.turn-page]; tapped => { root.open-item = true; } }
+        Cell { y: 238px; name: @tr("Pinch to change the text size"); ticked: root.preferences.pinch; tapped => { root.choose(ReadingSetting.pinch, 0); } }
+        Cell { y: 296px; name: @tr("Swipe the left edge for the light"); ticked: root.preferences.swipe; tapped => { root.choose(ReadingSetting.swipe, 0); } }
+    }
+    if root.open-item: List {
+        options: root.manners;
+        chosen: root.preferences.turn-page;
+        edge: 166px + 238px - 4px;
+        choose(i) => { root.choose(ReadingSetting.turn-page, i); root.open-item = false; }
+        dismiss => { root.open-item = false; }
+    }
+}
+
+component MenuLine inherits Rectangle {
+    in property <string> name;
+    in property <string> glyph;
+    // Leads to another page, rather than acting at once.
+    in property <bool> next;
+    // The current choice, when the line opens a list.
+    in property <string> value;
+    callback tapped();
+    property <color> ink: z.pressed ? T.white : T.black;
+    height: 68px;
+    background: z.pressed ? T.black : T.white;
+    Rectangle { y: 0; height: 1px; background: T.medium; }
+    Icon { x: 6px; side: 28px; glyph: root.glyph; tint: root.ink; }
+    Label { x: 52px; height: 100%; text: root.name; font-size: 19px; font-weight: 600; color: root.ink; }
+    if root.value != "": Label { x: parent.width - self.width - 34px; height: 100%; text: root.value; color: z.pressed ? T.white : T.dark; }
+    if root.value != "": Icon { x: parent.width - self.width - 6px; side: 18px; glyph: "M5 9L12 16L19 9"; tint: root.ink; }
+    if root.next: Icon { x: parent.width - self.width - 6px; side: 18px; glyph: "M9 5L16 12L9 19"; tint: root.ink; }
+    z := TouchArea { clicked => { root.tapped(); } }
+}
+
+component Settings inherits Rectangle {
+    callback quit();
+    callback clean();
+    callback go-to(Screen);
+    in property <int> sleep-mode;
+    callback choose-sleep(int);
+    property <[string]> sleep-modes: [@tr("After 5 minutes"), @tr("After 10 minutes"), @tr("After 30 minutes"), @tr("Never")];
+    in property <int> language;
+    callback choose-language(int);
+    // Each in its own language: it is recognised without reading the other.
+    property <[string]> languages: ["Français", "English"];
+    // The open list: 0 none, 1 sleep, 2 language.
+    property <int> open-item;
+    Heading { x: 0; y: 0; height: 44px; text: @tr("Menu"); }
+    MenuLine { y: 188px; name: @tr("Auto sleep"); value: root.sleep-modes[root.sleep-mode]; glyph: "M19.5 14.5A8 8 0 1 1 9.5 4.5A6.5 6.5 0 0 0 19.5 14.5Z"; tapped => { root.open-item = 1; } }
+    MenuLine { y: 256px; name: @tr("Language"); value: root.languages[root.language]; glyph: "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 1 1 20.5 12M3.5 12H20.5M12 3.5C8.5 6 8.5 18 12 20.5C15.5 18 15.5 6 12 3.5"; tapped => { root.open-item = 2; } }
+    MenuLine { y: 52px; name: @tr("Games"); next: true; glyph: "M7 4H17A3 3 0 0 1 20 7V17A3 3 0 0 1 17 20H7A3 3 0 0 1 4 17V7A3 3 0 0 1 7 4M8.3 8.5H8.7M15.3 8.5H15.7M11.8 12H12.2M8.3 15.5H8.7M15.3 15.5H15.7"; tapped => { root.go-to(Screen.games); } }
+    MenuLine { y: 120px; name: @tr("Reading settings"); next: true; glyph: "M3 18L7.5 6L12 18M4.6 14H10.4M20 15A3 3 0 1 1 14 15A3 3 0 1 1 20 15M20 11.8V18"; tapped => { root.go-to(Screen.page-settings); } }
+    MenuLine { y: 324px; name: @tr("Refresh the screen"); glyph: "M19 12A7 7 0 1 1 16.95 7.05L19 9M19 4.5V9H14.5"; tapped => { root.clean(); } }
+    MenuLine { y: 392px; name: @tr("About Kolib"); next: true; glyph: "M20.5 12A8.5 8.5 0 1 1 3.5 12A8.5 8.5 0 1 1 20.5 12M12 11V16M12 7.7V8.1"; tapped => { root.go-to(Screen.about); } }
+    MenuLine { y: 460px; name: @tr("Back to the Kobo software"); glyph: "M13 4H6A1.5 1.5 0 0 0 4.5 5.5V18.5A1.5 1.5 0 0 0 6 20H13M10 12H20M16.5 8.5L20 12L16.5 15.5"; tapped => { root.quit(); } }
+    Rectangle { y: 528px; height: 1px; background: T.medium; }
+    // A list lines up with the screen margin, already taken here.
+    if root.open-item > 0: List {
+        x: -T.margin;
+        width: parent.width + 2 * T.margin;
+        options: root.open-item == 1 ? root.sleep-modes : root.languages;
+        chosen: root.open-item == 1 ? root.sleep-mode : root.language;
+        edge: 184px + root.open-item * 68px;
+        choose(i) => {
+            if (root.open-item == 1) {
+                root.choose-sleep(i);
+            } else {
+                root.choose-language(i);
+            }
+            root.open-item = 0;
+        }
+        dismiss => { root.open-item = 0; }
+    }
+}
+
+component AboutPage inherits Rectangle {
+    in property <[Fact]> facts;
+    callback back();
+    IconButton { x: -14px; y: 0; width: 46px; glyph: "M15 5L8 12L15 19"; tapped => { root.back(); } }
+    Heading { x: 38px; y: 0; height: 46px; text: @tr("About Kolib"); }
+    for l[i] in root.facts: Rectangle {
+        x: 0;
+        y: 60px + i * 56px;
+        height: 56px;
+        Rectangle { y: 0; height: 1px; background: T.light-grey; }
+        Label { x: 0; height: 100%; text: l.name; font-weight: 600; }
+        Label { x: 120px; width: parent.width - 120px; height: 100%; text: l.value; color: T.dark; horizontal-alignment: right; overflow: elide; }
+    }
+    Rectangle { y: 60px + root.facts.length * 56px; height: 1px; background: T.light-grey; }
+}
+
+export component Kolib inherits Window {
+    in property <Screen> screen: Screen.home;
+    in property <string> time;
+    in property <int> battery: -1;
+    in property <bool> charging;
+    in property <string> waiting;
+    in property <Book> current;
+    in property <bool> has-current;
+    in property <[Section]> sections;
+    in property <[Book]> recents;
+    in property <int> total;
+    in property <Book> book;
+    in property <image> sleep-image;
+    in property <image> image-page;
+    in property <bool> comic-page;
+    in property <string> progress;
+    in property <string> reading-notice;
+    in property <bool> opens;
+    in property <length> cover-height: 164px;
+    in property <length> recents-height: 127px;
+    in property <[Fact]> about;
+    callback go-to(Screen);
+    callback back();
+    callback back-to-search();
+    callback whole-tbr();
+    callback clean();
+    callback quit();
+    callback read();
+    callback resume-reading(int);
+    callback leaf-to(int);
+    callback dismiss();
+    in property <Panel> panel;
+    in property <string> chapter;
+    in property <string> rest;
+    in property <PageLines> page-lines;
+    in property <Preferences> preferences;
+    callback choose-preference(ReadingSetting, int);
+    // A book is open below: the reading settings lead back to it.
+    in property <bool> dans-livre;
+    callback adjust-reading();
+    in property <Light> light;
+    callback light-up(bool, int, bool);
+    // Outside a book, where the reading menu does not exist.
+    property <bool> lighting;
+    in property <bool> numbered;
+    in property <bool> has-chapters;
+    in property <float> read-fraction;
+    in property <TextSettings> text;
+    in property <image> preview;
+    in property <[Chapter]> toc;
+    in property <int> toc-page;
+    in property <int> toc-pages;
+    in property <[Bookmark]> bookmarks;
+    in property <bool> bookmarked-pages;
+    // The page on screen has a bookmark.
+    in property <bool> bookmarked;
+    callback add-bookmark();
+    in property <[Pin]> pins;
+    in property <bool> can-pin;
+    callback add-pin();
+    callback view-pin(int);
+    in property <string> pin-name;
+    in property <int> pin-page;
+    in property <image> pin-image;
+    in property <string> pin-zoom;
+    in property <bool> pinned;
+    callback toggle-pin();
+    callback zoom-by(int);
+    callback rotate-pin();
+    callback drag-pin(length, length);
+    callback go-to-pin();
+    callback choose-bookmark(int);
+    callback remove-bookmark(int);
+    callback toc-tab(bool);
+    callback show(Panel);
+    callback aim(float);
+    callback neighbour-chapter(int);
+    callback choose-chapter(int);
+    callback leaf-toc(int);
+    callback adjust(Setting, int);
+    in property <[FontFace]> fonts;
+    in property <int> font-page;
+    in property <int> font-pages;
+    callback choose-font(int);
+    callback turn-fonts(int);
+    in property <int> current-match;
+    in property <int> matches-found;
+    in property <int> origin-page;
+    callback view-match(int);
+    callback neighbour-match(int);
+    callback back-to-matches();
+    callback quit-matches(bool);
+
+    title: "Kolib";
+    background: T.white;
+    default-font-family: T.text;
+    default-font-size: 16px;
+
+    if root.screen != Screen.sleep-mode && root.screen != Screen.reading && root.screen != Screen.page-settings && root.screen != Screen.gesture-settings && root.screen != Screen.search && root.screen != Screen.sudoku && root.screen != Screen.crowns && root.screen != Screen.sudoku-rules && root.screen != Screen.crowns-rules && root.screen != Screen.twelve-heads && root.screen != Screen.twelve-heads-rules && root.screen != Screen.sun-and-moon && root.screen != Screen.sun-and-moon-rules && root.screen != Screen.minesweeper && root.screen != Screen.minesweeper-rules: Rectangle {
+        State { y: 0; time: root.time; battery: root.battery; charging: root.charging; light => { root.lighting = true; } }
+        body := Rectangle {
+            x: T.margin;
+            y: 48px;
+            width: parent.width - 2 * T.margin;
+            height: parent.height - 48px - 64px;
+            if root.screen == Screen.home: Home {
+                current: root.current;
+                has-current: root.has-current;
+                sections: root.sections;
+                recents: root.recents;
+                total: root.total;
+                waiting: root.waiting;
+                view-height: root.cover-height;
+                recents-block-height: root.recents-height;
+                resume-reading(i) => { root.resume-reading(i); }
+                whole-tbr => { root.whole-tbr(); }
+                everything => { root.go-to(Screen.books); }
+            }
+            if root.screen == Screen.books: Books { waiting: root.waiting; }
+            if root.screen == Screen.tbr-arrange: ArrangeTbr { }
+            if root.screen == Screen.tbr-add: AddToTbr { }
+            if root.screen == Screen.comic: Books { comic: true; waiting: root.waiting; }
+            if root.screen == Screen.book: Details {
+                book: root.book;
+                waiting: root.reading-notice;
+                opens: root.opens;
+                read => { root.read(); }
+                back => { root.back(); }
+            }
+            if root.screen == Screen.statistics: Rectangle {
+                Heading { x: 0; y: 0; height: 44px; text: @tr("Stats"); }
+                Label { x: 0; y: 56px; width: 100%; wrap: word-wrap; color: T.dark; text: @tr("They will fill in once you can read in Kolib."); }
+            }
+            if root.screen == Screen.games: GameList {
+                back => { root.go-to(Screen.settings); }
+                sudoku => { root.go-to(Screen.sudoku); }
+                crowns => { root.go-to(Screen.crowns); }
+                sun-and-moon => { root.go-to(Screen.sun-and-moon); }
+                minesweeper => { root.go-to(Screen.minesweeper); }
+                twelve-heads => { root.go-to(Screen.twelve-heads); }
+            }
+            if root.screen == Screen.settings: Settings {
+                quit => { root.quit(); }
+                clean => { root.clean(); }
+                go-to(e) => { root.go-to(e); }
+                sleep-mode: root.preferences.sleep-mode;
+                language: root.preferences.language;
+                choose-language(i) => { root.choose-preference(ReadingSetting.language, i); }
+                choose-sleep(i) => { root.choose-preference(ReadingSetting.sleep-mode, i); }
+            }
+            if root.screen == Screen.about: AboutPage {
+                facts: root.about;
+                back => { root.go-to(Screen.settings); }
+            }
+        }
+        Rectangle {
+            y: parent.height - 64px;
+            height: 64px;
+            HorizontalLayout {
+                Tab { text: @tr("Home"); glyph: "M4 11L12 4L20 11V20H15V14H9V20H4Z"; chosen: root.screen == Screen.home; tapped => { root.go-to(Screen.home); } }
+                Tab { text: @tr("Books"); glyph: "M5 4V20M10 4V20M14.5 4.5L19 19.5"; chosen: root.screen == Screen.books || root.screen == Screen.tbr-arrange || root.screen == Screen.tbr-add; tapped => { root.go-to(Screen.books); } }
+                // A page of panels, so as not to mistake it for the spines of "Books".
+                if Shelf.has-comics: Tab { text: @tr("Comics"); glyph: "M4 4H20V20H4ZM4 11H20M13 4V11M9.5 11V20"; chosen: root.screen == Screen.comic; tapped => { root.go-to(Screen.comic); } }
+                Tab { text: @tr("Stats"); glyph: "M5 20V13M12 20V5M19 20V10"; chosen: root.screen == Screen.statistics; tapped => { root.go-to(Screen.statistics); } }
+                Tab { text: @tr("Menu"); glyph: "M4 7H20M4 12H20M4 17H20"; chosen: root.screen == Screen.settings || root.screen == Screen.about || root.screen == Screen.games; tapped => { root.go-to(Screen.settings); } }
+            }
+            Rectangle { y: 0; height: 1px; background: T.medium; }
+        }
+    }
+    if root.screen == Screen.sudoku: SudokuScreen { back => { root.go-to(Screen.games); } help => { root.go-to(Screen.sudoku-rules); } }
+    if root.screen == Screen.crowns: CrownsScreen { back => { root.go-to(Screen.games); } help => { root.go-to(Screen.crowns-rules); } }
+    if root.screen == Screen.sudoku-rules: SudokuRules { play => { root.go-to(Screen.sudoku); } }
+    if root.screen == Screen.crowns-rules: CrownsRules { play => { root.go-to(Screen.crowns); } }
+    if root.screen == Screen.sun-and-moon: SunAndMoonScreen { back => { root.go-to(Screen.games); } help => { root.go-to(Screen.sun-and-moon-rules); } }
+    if root.screen == Screen.sun-and-moon-rules: SunAndMoonRules { play => { root.go-to(Screen.sun-and-moon); } }
+    if root.screen == Screen.minesweeper: MinesweeperScreen { back => { root.go-to(Screen.games); } help => { root.go-to(Screen.minesweeper-rules); } }
+    if root.screen == Screen.minesweeper-rules: MinesweeperRules { play => { root.go-to(Screen.minesweeper); } }
+    if root.screen == Screen.twelve-heads: TwelveHeadsScreen { back => { root.go-to(Screen.games); } help => { root.go-to(Screen.twelve-heads-rules); } }
+    if root.screen == Screen.twelve-heads-rules: TwelveHeadsRules { play => { root.go-to(Screen.twelve-heads); } }
+    if root.screen == Screen.search: Search { back => { root.back-to-search(); } }
+    if Shelf.actions && (root.screen == Screen.home || root.screen == Screen.books || root.screen == Screen.comic || root.screen == Screen.search || root.screen == Screen.book): Actions { }
+    // The first opening takes seconds: say so, wherever one comes from.
+    if root.reading-notice != "" && (root.screen == Screen.home || root.screen == Screen.books || root.screen == Screen.comic || root.screen == Screen.search): Rectangle {
+        width: 300px;
+        height: 72px;
+        background: T.white;
+        border-width: T.stroke-line;
+        border-color: T.black;
+        border-radius: 6px;
+        Label { text: root.reading-notice; font-size: 18px; font-weight: 700; }
+    }
+    if root.lighting && root.screen != Screen.sleep-mode && root.screen != Screen.reading: Rectangle {
+        TouchArea { clicked => { root.lighting = false; } }
+        Lighting { y: 52px; width: parent.width - 114px; light: root.light; light-up(c, n, f) => { root.light-up(c, n, f); } }
+    }
+    if root.screen == Screen.page-settings: PageSettings {
+        preferences: root.preferences;
+        dans-livre: root.dans-livre;
+        go-to(e) => { root.go-to(e); }
+        choose(r, n) => { root.choose-preference(r, n); }
+    }
+    if root.screen == Screen.gesture-settings: GestureSettings {
+        preferences: root.preferences;
+        dans-livre: root.dans-livre;
+        go-to(e) => { root.go-to(e); }
+        choose(r, n) => { root.choose-preference(r, n); }
+    }
+    if root.screen == Screen.reading: Reading {
+        page: root.image-page;
+        comic-page: root.comic-page;
+        page-lines: root.page-lines;
+        preferences: root.preferences;
+        progress: root.progress;
+        time: root.time;
+        battery: root.battery;
+        charging: root.charging;
+        waiting: root.reading-notice;
+        panel: root.panel;
+        chapter: root.chapter;
+        rest: root.rest;
+        has-chapters: root.has-chapters;
+        fraction: root.read-fraction;
+        bookmarked: root.bookmarked;
+        add-bookmark => { root.add-bookmark(); }
+        pins: root.pins;
+        can-pin: root.can-pin;
+        add-pin => { root.add-pin(); }
+        view-pin(i) => { root.view-pin(i); }
+        text: root.text;
+        preview: root.preview;
+        turn-page(n) => { root.leaf-to(n); }
+        show(p) => { root.show(p); }
+        home => { root.dismiss(); }
+        settings => { root.adjust-reading(); }
+        light: root.light;
+        light-up(c, n, f) => { root.light-up(c, n, f); }
+        aim(p) => { root.aim(p); }
+        neighbour-chapter(n) => { root.neighbour-chapter(n); }
+        adjust(r, n) => { root.adjust(r, n); }
+        fonts: root.fonts;
+        font-page: root.font-page;
+        font-pages: root.font-pages;
+        choose-font(i) => { root.choose-font(i); }
+        turn-fonts(n) => { root.turn-fonts(n); }
+    }
+    if root.screen == Screen.reading && root.panel == Panel.search: TextSearchScreen {
+        back => { root.quit-matches(true); }
+        choose(i) => { root.view-match(i); }
+    }
+    if root.screen == Screen.reading && root.panel == Panel.text-match: FoundPage {
+        page: root.image-page;
+        current: root.current-match;
+        total: root.matches-found;
+        origin: root.origin-page;
+        list => { root.back-to-matches(); }
+        stay => { root.quit-matches(false); }
+        come-back => { root.quit-matches(true); }
+        neighbour(n) => { root.neighbour-match(n); }
+    }
+    if root.screen == Screen.reading && root.panel == Panel.pin: PinnedPage {
+        name: root.pin-name;
+        page: root.pin-page;
+        image: root.pin-image;
+        zoom: root.pin-zoom;
+        pinned: root.pinned;
+        toggle => { root.toggle-pin(); }
+        zoom-by(n) => { root.zoom-by(n); }
+        turn-page => { root.rotate-pin(); }
+        drag(x, y) => { root.drag-pin(x, y); }
+        go-to => { root.go-to-pin(); }
+        dismiss => { root.show(Panel.no-one); }
+    }
+    if root.screen == Screen.reading && root.panel == Panel.enlarged: EnlargedComicPage {
+        image: root.pin-image;
+        zoom: root.pin-zoom;
+        zoom-by(n) => { root.zoom-by(n); }
+        drag(x, y) => { root.drag-pin(x, y); }
+        dismiss => { root.show(Panel.no-one); }
+    }
+    if root.screen == Screen.reading && root.panel == Panel.toc: Toc {
+        title: root.book.title;
+        chapters: root.toc;
+        numbered: root.numbered;
+        bookmarks: root.bookmarks;
+        bookmarked-pages: root.bookmarked-pages;
+        change(m) => { root.toc-tab(m); }
+        choose-bookmark(i) => { root.choose-bookmark(i); }
+        remove-it(i) => { root.remove-bookmark(i); }
+        page: root.toc-page;
+        pages: root.toc-pages;
+        choose(i) => { root.choose-chapter(i); }
+        turn-page(n) => { root.leaf-toc(n); }
+        dismiss => { root.show(Panel.no-one); }
+    }
+    if root.screen == Screen.sleep-mode: Rectangle {
+        background: T.white;
+        Image { width: 100%; height: 100%; source: root.sleep-image; image-fit: fill; }
+        if root.sleep-image.width == 0: Heading { text: @tr("Asleep"); }
+        // Only when plugged in: otherwise the Kobo sleeps, and the number would soon be wrong.
+        if root.charging && root.battery >= 0: Rectangle {
+            y: parent.height - 72px;
+            width: charge.width + 32px;
+            height: 48px;
+            background: T.white;
+            border-width: T.stroke-line;
+            border-color: T.black;
+            border-radius: 6px;
+            charge := Battery { charge: root.battery; charging: true; }
+        }
+    }
+}

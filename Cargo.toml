@@ -1,0 +1,42 @@
+[package]
+name = "kolib"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A simple reading app for the Kobo Aura H2O Edition 2"
+repository = "https://github.com/Gu1llaum-3/kolib"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+libc = "0.2"
+roxmltree = "0.21"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Without a windowing backend: Kolib brings its own, for the Kobo or for the computer.
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# There is no fontconfig on the Kobo: this makes it optional. Keep the same version as Slint's.
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }
+
+[target.'cfg(not(target_arch = "arm"))'.dependencies]
+minifb = "0.29"
+
+[build-dependencies]
+cc = "1"
+slint-build = "=1.19.1"
+
+# Drawing and images are too slow without optimisation, even for a quick try.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+panic = "abort"
+strip = true
+
+[package.metadata.cargo-machete]
+ignored = ["fontique"]

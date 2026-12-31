@@ -1,0 +1,133 @@
+diff --git a/crengine/include/crlocaledata.h b/crengine/include/crlocaledata.h
+index 856ea83..029dbca 100644
+--- a/crengine/include/crlocaledata.h
++++ b/crengine/include/crlocaledata.h
+@@ -84,6 +84,8 @@ public:
+ protected:
+     void parseTag(const lString8& langtag);
+ private:
++    void searchTag(const lString8& langtag);
++
+     bool m_isValid;
+ 
+     lString8 m_langtag_src; // full langtag (source)
+diff --git a/crengine/include/lvrend.h b/crengine/include/lvrend.h
+index a61d5a7..2359d1e 100644
+--- a/crengine/include/lvrend.h
++++ b/crengine/include/lvrend.h
+@@ -225,6 +225,7 @@ lString8 getGenericFontFamilyFace(css_font_family_t family);
+ extern int gRenderDPI;
+ extern bool gRenderScaleFontWithDPI;
+ extern int gRootFontSize;
++extern bool gRenderJustify;
+ 
+ #define INTERLINE_SCALE_FACTOR_NO_SCALE 1024
+ #define INTERLINE_SCALE_FACTOR_SHIFT    10
+diff --git a/crengine/src/locale_data/crlocaledata.cpp b/crengine/src/locale_data/crlocaledata.cpp
+index fef19f2..a1227f9 100644
+--- a/crengine/src/locale_data/crlocaledata.cpp
++++ b/crengine/src/locale_data/crlocaledata.cpp
+@@ -29,6 +29,9 @@
+ 
+ #include <lvstring8collection.h>
+ 
++#include <map>
++#include <string>
++
+ #include "iso-639-2_data.c"
+ #include "iso-639-3_data.c"
+ #include "iso-3166-1_data.c"
+@@ -95,7 +98,23 @@ int CRLocaleData::calcMatch(const CRLocaleData& other) const {
+     return match;
+ }
+ 
++// Searching the ISO tables is slow and text layout asks for the same few tags for every
++// text fragment: remember the answers. Per thread, since lString8 reference counts are not
++// atomic; never freed, so that nothing depends on destruction order at exit.
+ void CRLocaleData::parseTag(const lString8& langtag) {
++    static thread_local std::map<std::string, CRLocaleData>* known = new std::map<std::string, CRLocaleData>();
++    const std::string key(langtag.c_str());
++    std::map<std::string, CRLocaleData>::const_iterator it = known->find(key);
++    if (it != known->end()) {
++        *this = it->second;
++        return;
++    }
++    searchTag(langtag);
++    if (known->size() < 256)
++        known->insert(std::make_pair(key, *this));
++}
++
++void CRLocaleData::searchTag(const lString8& langtag) {
+     // 0. clear all fields
+     m_isValid = false;
+     m_lang_code = lString8::empty_str;
+diff --git a/crengine/src/lvfont/lvfreetypeface.cpp b/crengine/src/lvfont/lvfreetypeface.cpp
+index e386351..a0dc7da 100644
+--- a/crengine/src/lvfont/lvfreetypeface.cpp
++++ b/crengine/src/lvfont/lvfreetypeface.cpp
+@@ -1121,6 +1121,9 @@ bool LVFreeTypeFace::hbCalcCharWidth(LVCharPosInfo* posInfo, const LVCharTriplet
+ FT_UInt LVFreeTypeFace::getCharIndex(lUInt32 code, lChar32 def_char) {
+     if (code == '\t')
+         code = ' ';
++    // Some fonts (Literata) map the soft hyphen to an empty glyph: hyphenated words would show no hyphen.
++    if (code == UNICODE_SOFT_HYPHEN_CODE)
++        code = '-';
+     FT_UInt ch_glyph_index = FT_Get_Char_Index(_face, code);
+     if (ch_glyph_index == 0 && code >= 0xF000 && code <= 0xF0FF) {
+         // If no glyph found and code is among the private unicode
+diff --git a/crengine/src/lvrend.cpp b/crengine/src/lvrend.cpp
+index 7129efa..1ad3dd9 100644
+--- a/crengine/src/lvrend.cpp
++++ b/crengine/src/lvrend.cpp
+@@ -82,6 +82,9 @@
+ // crengine default used to be "width: 100%", but now that we
+ // can shrink to fit, it is "width: auto".
+ 
++// Reader choice: books often force justification in their own style sheets.
++bool gRenderJustify = true;
++
+ int gRenderDPI = DEF_RENDER_DPI; // if 0: old crengine behaviour: 1px/pt=1px, 1in/cm/pc...=0px
+ bool gRenderScaleFontWithDPI = DEF_RENDER_SCALE_FONT_WITH_DPI;
+ 
+@@ -2483,7 +2486,7 @@ lUInt32 styleToTextFmtFlags(bool is_block, const css_style_ref_t& style, lUInt32
+                 flg |= LTEXT_ALIGN_CENTER;
+                 break;
+             case css_ta_justify:
+-                flg |= LTEXT_ALIGN_WIDTH;
++                flg |= gRenderJustify ? LTEXT_ALIGN_WIDTH : LTEXT_ALIGN_LEFT;
+                 break;
+             case css_ta_start:
+                 flg |= (direction == REND_DIRECTION_RTL ? LTEXT_ALIGN_RIGHT : LTEXT_ALIGN_LEFT);
+@@ -3734,7 +3737,7 @@ void renderFinalBlock(ldomNode* enode, LFormattedText* txform, RenderRectAccesso
+                             flags |= LTEXT_ALIGN_CENTER;
+                             break;
+                         case css_ta_justify:
+-                            flags |= LTEXT_ALIGN_WIDTH;
++                            flags |= gRenderJustify ? LTEXT_ALIGN_WIDTH : LTEXT_ALIGN_LEFT;
+                             break;
+                         case css_ta_start:
+                             flags |= (is_rtl ? LTEXT_ALIGN_RIGHT : LTEXT_ALIGN_LEFT);
+@@ -3994,7 +3997,7 @@ void renderFinalBlock(ldomNode* enode, LFormattedText* txform, RenderRectAccesso
+                     baseflags |= LTEXT_ALIGN_CENTER;
+                     break;
+                 case css_ta_justify:
+-                    baseflags |= LTEXT_ALIGN_WIDTH;
++                    baseflags |= gRenderJustify ? LTEXT_ALIGN_WIDTH : LTEXT_ALIGN_LEFT;
+                     break;
+                 case css_ta_start:
+                     baseflags |= (is_rtl ? LTEXT_ALIGN_RIGHT : LTEXT_ALIGN_LEFT);
+diff --git a/crengine/src/lvtinydom/lvtinynodecollection.cpp b/crengine/src/lvtinydom/lvtinynodecollection.cpp
+index dbc9205..1249e9b 100644
+--- a/crengine/src/lvtinydom/lvtinynodecollection.cpp
++++ b/crengine/src/lvtinydom/lvtinynodecollection.cpp
+@@ -1166,7 +1166,9 @@ lUInt32 calcGlobalSettingsHash(int documentId, bool already_rendered) {
+     hash = hash * 31 + (int)fontMan->GetShapingMode();
+     if (fontMan->GetKerning())
+         hash = hash * 75 + 1761;
+-    hash = hash * 31 + fontMan->GetFontListHash(documentId);
++    // Kolib registers fonts as they are needed, and names the chosen one in the style sheet: a font
++    // that this book does not use must not discard its cached layout.
++    (void)documentId;
+     hash = hash * 31 + (int)fontMan->GetHintingMode();
+     hash = hash * 31 + LVRendGetBaseFontWeight();
+     hash = hash * 31 + fontMan->GetFallbackFontFaces().getHash();

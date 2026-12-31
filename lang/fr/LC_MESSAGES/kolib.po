@@ -1,0 +1,678 @@
+# Texts of the screens in French. The English ones are in `ui/`.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Page {} of {}"
+msgstr "Page {} sur {}"
+
+msgid "{} of {}"
+msgstr "{} sur {}"
+
+msgid "Page {}"
+msgstr "Page {}"
+
+msgid ", page {}"
+msgstr ", page {}"
+
+msgid "Reading, {}"
+msgstr "En cours, {}"
+
+msgid "{} books"
+msgstr "{} livres"
+
+msgid "1 book"
+msgstr "1 livre"
+
+msgid "{} on your TBR"
+msgstr "{} dans ta PAL"
+
+msgid "Back to page {}"
+msgstr "Revenir à la page {}"
+
+msgid "Match {} of {}"
+msgstr "Passage {} sur {}"
+
+msgctxt "status"
+msgid "Reading"
+msgstr "En cours"
+
+msgid "TBR"
+msgstr "PAL"
+
+msgid "Up next"
+msgstr "La suite"
+
+msgid "No books yet"
+msgstr "Pas encore de livre"
+
+msgid "What are you reading?"
+msgstr "Que lis-tu ?"
+
+msgid "Copy EPUB or CBZ files to your Kobo."
+msgstr "Copie des EPUB ou des CBZ sur la Kobo."
+
+msgid "Pick a book from your recent additions."
+msgstr "Choisis un livre dans tes ajouts récents."
+
+msgid "Recent"
+msgstr "Récents"
+
+msgid "See all"
+msgstr "Tout voir"
+
+msgid "Brightness"
+msgstr "Luminosité"
+
+msgid "Warmth"
+msgstr "Chaleur"
+
+msgid "Font"
+msgstr "Police"
+
+msgid "To add one, connect your Kobo to your computer and copy the font file, TTF or OTF, into the “fonts” folder."
+msgstr "Pour en ajouter, branche ta Kobo à l’ordinateur et copie le fichier de la police, TTF ou OTF, dans le dossier « fonts »."
+
+msgid "Chapters"
+msgstr "Chapitres"
+
+msgid "Bookmarks"
+msgstr "Pages marquées"
+
+msgid "No bookmarks yet. To add one, tap the bookmark in the menu."
+msgstr "Aucune page marquée. Pour en marquer une, touche le marque-page dans le menu."
+
+msgid "This book has no table of contents."
+msgstr "Ce livre n’a pas de sommaire."
+
+msgid "Pin this page"
+msgstr "Épingler cette page"
+
+msgid "Go to page"
+msgstr "Aller à la page"
+
+msgid "Full page"
+msgstr "Page entière"
+
+msgid "Home"
+msgstr "Accueil"
+
+msgid "Size"
+msgstr "Taille"
+
+msgid "Line spacing"
+msgstr "Interligne"
+
+msgid "Margins"
+msgstr "Marges"
+
+msgid "Justified text"
+msgstr "Texte justifié"
+
+msgid "Yes"
+msgstr "Oui"
+
+msgid "No"
+msgstr "Non"
+
+msgid "Results"
+msgstr "Résultats"
+
+msgid "Book"
+msgstr "Livre"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Reading"
+msgstr "Lecture"
+
+msgid "Chapter pages"
+msgstr "Pages du chapitre"
+
+msgid "Book pages"
+msgstr "Pages du livre"
+
+msgid "Nothing"
+msgstr "Rien"
+
+msgid "Every page"
+msgstr "À chaque page"
+
+msgid "Every chapter"
+msgstr "À chaque chapitre"
+
+msgid "Thin"
+msgstr "Fins"
+
+msgid "Medium"
+msgstr "Moyens"
+
+msgid "Thick"
+msgstr "Épais"
+
+msgid "Chapter I"
+msgstr "Chapitre I"
+
+msgid "Around the World in 80 Days"
+msgstr "Le Tour du monde en 80 jours"
+
+msgid "Around the page"
+msgstr "Autour de la page"
+
+msgid "Header"
+msgstr "En-tête"
+
+msgid "Footer"
+msgstr "Pied de page"
+
+msgid "Progress bar"
+msgstr "Barre de progression"
+
+msgid "Screen"
+msgstr "Écran"
+
+msgid "Refresh the screen"
+msgstr "Nettoyer l’écran"
+
+msgid "Outlines"
+msgstr "Contours"
+
+msgid "Tap or swipe"
+msgstr "Toucher ou glisser"
+
+msgid "Tap"
+msgstr "Toucher"
+
+msgid "Swipe"
+msgstr "Glisser"
+
+msgid "Taps and gestures"
+msgstr "Toucher et gestes"
+
+msgid "Where to tap to go back, open the menu and go forward."
+msgstr "Où toucher pour reculer, ouvrir le menu et avancer."
+
+msgid "Turn pages"
+msgstr "Tourner les pages"
+
+msgid "Pinch to change the text size"
+msgstr "Pincer pour changer la taille du texte"
+
+msgid "Swipe the left edge for the light"
+msgstr "Glisser à gauche pour la lumière"
+
+msgid "After 5 minutes"
+msgstr "Après 5 minutes"
+
+msgid "After 10 minutes"
+msgstr "Après 10 minutes"
+
+msgid "After 30 minutes"
+msgstr "Après 30 minutes"
+
+msgid "Never"
+msgstr "Jamais"
+
+msgid "Auto sleep"
+msgstr "Veille automatique"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Games"
+msgstr "Jeux"
+
+msgid "Reading settings"
+msgstr "Réglages de lecture"
+
+msgid "About Kolib"
+msgstr "À propos de Kolib"
+
+msgid "Back to the Kobo software"
+msgstr "Revenir au logiciel Kobo"
+
+msgid "Stats"
+msgstr "Statistiques"
+
+msgid "They will fill in once you can read in Kolib."
+msgstr "Elles se rempliront quand tu pourras lire dans Kolib."
+
+msgid "Books"
+msgstr "Livres"
+
+msgid "Comics"
+msgstr "BD"
+
+msgid "Asleep"
+msgstr "En veille"
+
+msgid "Date added"
+msgstr "Date d’ajout"
+
+msgid "Last read"
+msgstr "Dernière lecture"
+
+msgid "Title"
+msgstr "Titre"
+
+msgid "Author"
+msgstr "Auteur"
+
+msgid "All"
+msgstr "Tout"
+
+msgid "Unread"
+msgstr "Non lus"
+
+msgctxt "status"
+msgid "Read"
+msgstr "Lus"
+
+msgid "Authors"
+msgstr "Auteurs"
+
+msgid "Series"
+msgstr "Séries"
+
+msgid "Volumes"
+msgstr "Tomes"
+
+msgid "Add"
+msgstr "Ajouter"
+
+msgid "Reorder"
+msgstr "Ranger"
+
+msgid "Your to-be-read pile is empty"
+msgstr "Ta pile à lire est vide"
+
+msgid "Add the books you want to read next, in any order you like."
+msgstr "Mets-y les livres que tu veux lire ensuite, dans l’ordre que tu veux."
+
+msgid "Add books"
+msgstr "Ajouter des livres"
+
+msgid "None of your books names its series."
+msgstr "Aucun de tes livres ne dit sa série."
+
+msgid "Nothing here."
+msgstr "Rien ici."
+
+msgid "See details"
+msgstr "Voir les détails"
+
+msgid "Remove from my TBR"
+msgstr "Retirer de ma PAL"
+
+msgid "Add to my TBR"
+msgstr "Ajouter à ma PAL"
+
+msgid "Mark as read"
+msgstr "Marquer comme lu"
+
+msgid "Mark as unread"
+msgstr "Marquer comme non lu"
+
+msgid "Done"
+msgstr "Terminé"
+
+msgid "Reorder my TBR"
+msgstr "Ranger ma PAL"
+
+msgid "Tap a book to move or remove it."
+msgstr "Touche un livre pour le déplacer ou le retirer."
+
+msgid "To the top"
+msgstr "En premier"
+
+msgid "Up"
+msgstr "Monter"
+
+msgid "Down"
+msgstr "Descendre"
+
+msgid "Remove"
+msgstr "Retirer"
+
+msgid "Summary"
+msgstr "Résumé"
+
+msgid "This book has no summary."
+msgstr "Ce livre n’a pas de résumé."
+
+msgid "Details"
+msgstr "Détails"
+
+msgid "Opening…"
+msgstr "J’ouvre…"
+
+msgid "Read again"
+msgstr "Relire"
+
+msgid "Read"
+msgstr "Lire"
+
+msgid "Resume"
+msgstr "Reprendre"
+
+msgid "Read more"
+msgstr "Lire la suite"
+
+msgid "space"
+msgstr "espace"
+
+msgid "A name, a word, a phrase"
+msgstr "Un nom, un mot, une phrase"
+
+msgid "Title, author or series"
+msgstr "Titre, auteur ou série"
+
+msgid "Sudoku"
+msgstr "Sudoku"
+
+msgid "Crowns"
+msgstr "Couronnes"
+
+msgid "Sun & Moon"
+msgstr "Soleil et lune"
+
+msgid "Minesweeper"
+msgstr "Démineur"
+
+msgid "Twelve Heads"
+msgstr "Douze têtes"
+
+msgid "Puzzle solved"
+msgstr "Grille terminée"
+
+msgid "New puzzle"
+msgstr "Nouvelle grille"
+
+msgid "New game"
+msgstr "Nouvelle partie"
+
+msgid ", {} × {}, {}% filled"
+msgstr ", {} × {} rempli à {} %"
+
+msgid ", {} crowns of 8"
+msgstr ", {} couronnes sur 8"
+
+msgid ", {} crown of 8"
+msgstr ", {} couronne sur 8"
+
+msgid ", {} squares of 36"
+msgstr ", {} cases sur 36"
+
+msgid ", {} squares opened"
+msgstr ", {} cases ouvertes"
+
+msgid ", head {} of 12"
+msgstr ", tête {} sur 12"
+
+msgid "Rules"
+msgstr "Règles"
+
+msgid "Play"
+msgstr "Jouer"
+
+msgid "New 6 × 6"
+msgstr "Nouveau 6 × 6"
+
+msgid "New 9 × 9"
+msgstr "Nouveau 9 × 9"
+
+msgid "1 to {}, only once"
+msgstr "De 1 à {}, une seule fois"
+
+msgid "In every row, every column and every block of six squares."
+msgstr "Dans chaque ligne, chaque colonne et chaque bloc de six cases."
+
+msgid "In every row, every column and every block of nine squares."
+msgstr "Dans chaque ligne, chaque colonne et chaque bloc de neuf cases."
+
+msgid "A square, then a number"
+msgstr "Une case, puis un chiffre"
+
+msgid "The same number a second time clears it."
+msgstr "Le même chiffre une deuxième fois l’efface."
+
+msgid "Notes when you’re not sure"
+msgstr "Des notes si tu hésites"
+
+msgid "They clear themselves when the number goes in nearby."
+msgstr "Elles s’effacent seules quand le chiffre est posé à côté."
+
+msgid "Crossed out: a duplicate"
+msgstr "Barré : il est en double"
+
+msgid "Kolib won’t mention other mistakes until the end."
+msgstr "Kolib ne dit rien des autres erreurs avant la fin."
+
+msgid "A crown everywhere"
+msgstr "Une couronne partout"
+
+msgid "One per row, one per column, one per region. Thick lines separate the regions."
+msgstr "Une par ligne, une par colonne, une par zone. Les traits épais séparent les zones."
+
+msgid "Never side by side"
+msgstr "Jamais côte à côte"
+
+msgid "Two crowns never touch, not even diagonally."
+msgstr "Deux couronnes ne se touchent pas, même en diagonale."
+
+msgid "Tap to change"
+msgstr "Touche pour changer"
+
+msgid "A cross to rule a square out, then a crown, then nothing."
+msgstr "Une croix pour écarter une case, puis une couronne, puis plus rien."
+
+msgid "In black: they clash"
+msgstr "En noir : elles se gênent"
+
+msgid "“Dots” shows the squares your crowns rule out."
+msgstr "« Points » montre les cases que tes couronnes interdisent."
+
+msgid "As many moons as suns"
+msgstr "Autant de lunes que de soleils"
+
+msgid "Three of each in every row and every column."
+msgstr "Trois de chaque dans toutes les lignes et toutes les colonnes."
+
+msgid "Never three in a row"
+msgstr "Jamais trois à la suite"
+
+msgid "Two alike side by side, yes. Three, no: they turn black."
+msgstr "Deux pareils côte à côte, oui. Trois, non : ils passent en noir."
+
+msgid "Signs between two squares"
+msgstr "Les signes entre deux cases"
+
+msgid "= means the same, × means different."
+msgstr "= veut dire pareils, × veut dire différents."
+
+msgid "Moon, sun, then nothing. Grey squares are given."
+msgstr "Lune, soleil, puis plus rien. Les cases grises sont données."
+
+msgid "10 mines"
+msgstr "10 mines"
+
+msgid "16 mines"
+msgstr "16 mines"
+
+msgid "Open everything but the mines"
+msgstr "Tout ouvrir, sauf les mines"
+
+msgid "The first square is always safe, and you never have to guess."
+msgstr "La première case tombe toujours bien, et tu n’as jamais à deviner."
+
+msgid "A number counts mines"
+msgstr "Un chiffre compte les mines"
+
+msgid "Those in the eight squares around it. An empty square touches none."
+msgstr "Celles des huit cases autour. Une case vide n’en touche aucune."
+
+msgid "A flag on every mine"
+msgstr "Un drapeau sur chaque mine"
+
+msgid "Tap “Flag” below, then the square: it won’t open by mistake."
+msgstr "Touche « Drapeau » en bas, puis la case : elle ne s’ouvrira pas par erreur."
+
+msgid "Tap a number to finish"
+msgstr "Touche un chiffre pour finir"
+
+msgid "Once it has all its flags, the rest around it opens. In black: one flag too many."
+msgstr "S’il a tous ses drapeaux, le reste autour s’ouvre. En noir : un drapeau de trop."
+
+msgid "Undo"
+msgstr "Annuler"
+
+msgid "Full, but not right"
+msgstr "Pleine, mais pas juste"
+
+msgid "Erase"
+msgstr "Effacer"
+
+msgid "Notes"
+msgstr "Notes"
+
+msgid "Every number is in its place"
+msgstr "Chaque chiffre est à sa place"
+
+msgid "Clear all"
+msgstr "Tout vider"
+
+msgid "Dots"
+msgstr "Points"
+
+msgid "Eight crowns, and none of them clash"
+msgstr "Huit couronnes, et aucune ne se gêne"
+
+msgid "Too many flags"
+msgstr "Trop de drapeaux"
+
+msgid "{} mines to find"
+msgstr "{} mines à trouver"
+
+msgid "{} left to find"
+msgstr "{} mine à trouver"
+
+msgid "Open"
+msgstr "Ouvrir"
+
+msgid "Flag"
+msgstr "Drapeau"
+
+msgid "That was a mine"
+msgstr "C’était une mine"
+
+msgid "{} squares opened out of {}"
+msgstr "{} cases ouvertes sur {}"
+
+msgid "{} opened out of {}"
+msgstr "{} case ouverte sur {}"
+
+msgid "Not a single mine went off"
+msgstr "Aucune mine n’a sauté"
+
+msgid "Head {} of 12"
+msgstr "Tête {} sur 12"
+
+msgid "Health"
+msgstr "Vie"
+
+msgid "Attack"
+msgstr "Attaque"
+
+msgid "Draw pile {}"
+msgstr "Pioche {}"
+
+msgid "Discard {}"
+msgstr "Défausse {}"
+
+msgid "New hand, {} left"
+msgstr "Nouvelle main, {} fois"
+
+msgid "No new hand left"
+msgstr "Plus de nouvelle main"
+
+msgid "Take the hit"
+msgstr "Encaisser"
+
+msgctxt "button"
+msgid "Attack"
+msgstr "Attaquer"
+
+msgid "The throne is empty"
+msgstr "Le trône est vide"
+
+msgid "The crown holds firm"
+msgstr "La couronne tient bon"
+
+msgid "{} heads of 12"
+msgstr "{} têtes sur 12"
+
+msgid "{} of 12 heads"
+msgstr "{} tête sur 12"
+
+msgid "Won on normal"
+msgstr "Victoire en partie normale"
+
+msgid "Bronze victory, with two new hands"
+msgstr "Victoire de bronze, avec deux nouvelles mains"
+
+msgid "Silver victory, with one new hand"
+msgstr "Victoire d’argent, avec une nouvelle main"
+
+msgid "Gold victory, without a new hand"
+msgstr "Victoire d’or, sans changer de main"
+
+msgid "Normal game"
+msgstr "Partie normale"
+
+msgid "Hard game"
+msgstr "Partie difficile"
+
+msgid "Twelve heads to topple"
+msgstr "Douze têtes à faire tomber"
+
+msgid "Jacks, queens, then kings: 20, 30 and 40 health, 10, 15 and 20 attack."
+msgstr "Valets, dames, puis rois : 20, 30 et 40 de vie, 10, 15 et 20 d’attaque."
+
+msgid "Each suit has a power"
+msgstr "Une couleur, un pouvoir"
+
+msgid "Spades weaken the attack, hearts recover discards, diamonds draw, clubs double."
+msgstr "Pique réduit son attaque, cœur reprend à la défausse, carreau pioche, trèfle double."
+
+msgid "Their own suit does nothing"
+msgstr "Sa couleur ne lui fait rien"
+
+msgid "The damage counts, but not the power."
+msgstr "Les dégâts comptent, mais pas le pouvoir."
+
+msgid "Playing several cards"
+msgstr "Jouer plusieurs cartes"
+
+msgid "An ace with another card, or cards of the same number, 10 in total at most."
+msgstr "Un as avec une autre carte, ou des cartes de même chiffre, 10 en tout au plus."
+
+msgid "Still standing, they strike"
+msgstr "Debout, il frappe"
+
+msgid "Discard at least their attack. If you can’t, you lose."
+msgstr "Défausse au moins son attaque. Si tu ne peux pas, c’est perdu."
+
+msgid "Exact damage wins them over"
+msgstr "Au point près, il te rejoint"
+
+msgid "They go on top of your draw pile, worth 10, 15 or 20 in your hand."
+msgstr "Il passe sur ta pioche et vaut 10, 15 ou 20 dans ta main."
+
+msgid "Swap your whole hand"
+msgstr "Changer toute ta main"
+
+msgid "Twice. On normal, once more after the jacks, then after the queens."
+msgstr "Deux fois. En normale, une de plus après les valets, puis après les dames."
